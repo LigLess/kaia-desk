@@ -2301,6 +2301,8 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .sf-lr>input[data-k=name]{flex:1;min-width:140px}
 .sf-lr>input[type=date]{width:150px}
 .sf-til{color:var(--muted)}
+
+.br-sep{width:1px;height:20px;align-self:center;background:var(--line);margin:0 4px}
 </style>
 </head>
 <body><script>
@@ -2985,7 +2987,11 @@ const BRANCHES=['AI부산','AI강남','AI신촌','AI인천','AI대구','AI대전
 const brHome=()=>(S.settings&&S.settings.homeBranch)||'AI부산';
 const brOf=c=>(c&&c.branch)||brHome();
 const isMyBr=c=>brOf(c)===brHome();
-const list=col=>{ const a=Object.values(D()[col]||{}); if(col!=='courses') return a; const sc=S.brScope||brHome(); return sc==='*'?a:a.filter(c=>brOf(c)===sc); };
+/* AI캠퍼스 과정: 과정 이름으로 알아보고, 과정 편집의 'AI캠퍼스 과정' 체크로 직접 정할 수도 있어요 */
+const CAMPUS_RE=/크리에이터콘텐츠|바이브코딩풀스택|cowork|코워크|마케팅콘텐츠자동화|인스타그램채널|aice|에이스어소|ai-?pot|에이전트기반데이터|업무비서|생성형ai실무|4주마스터/i;
+const campusAuto=c=>CAMPUS_RE.test(String((c&&c.name)||'').replace(/\s/g,''));
+const isCampus=c=>c&&(typeof c.campus==='boolean'?c.campus:campusAuto(c));
+const list=col=>{ const a=Object.values(D()[col]||{}); if(col!=='courses') return a; const sc=S.brScope||brHome(); const b=sc==='*'?a:a.filter(c=>brOf(c)===sc); return S.campusScope?b.filter(isCampus):b; };
 
 function normSettings(d){ const o={...clone(DEFAULT_SETTINGS),...d,tpl:{...TPL_DEFAULT,...(d.tpl||{})}}; if(o.tpl.s7===OLD_S7) o.tpl.s7=TPL_DEFAULT.s7; if(!Array.isArray(o.zooms)) o.zooms=clone(DEFAULT_SETTINGS.zooms); else if(!o.zoomsV2){ const have=new Set(o.zooms.map(z=>z.k)); o.zooms=[...o.zooms,...DEFAULT_SETTINGS.zooms.filter(z=>!have.has(z.k))].sort((a,b)=>a.k.localeCompare(b.k)); o.zoomsV2=true; } if(!o.rooms||typeof o.rooms!=='object') o.rooms=clone(DEFAULT_SETTINGS.rooms); if(!o.themeV2){ o.theme='studio'; o.themeV2=true; } if(!o.themeV3){ o.theme='jarvis'; o.themeV3=true; } if(!o.themeV4){ if(o.theme==='jarvis') o.theme='jarvisLight'; o.themeV4=true; } return o; }
 /* ---------- storage ---------- */
@@ -3567,11 +3573,11 @@ function vTimetable0(){
 
 /* ---------- 지점별 시간표 ---------- */
 let BR_ASK=null;
-function vTimetable(){ if(!S.calBranch) S.calBranch=brHome(); const prev=S.brScope; S.brScope=S.calBranch; try{ return vTimetable0(); } finally{ S.brScope=prev; } }
-function brTag(c,short){ if(S.calBranch!=='*') return ''; const b=brOf(c); return short?`<i class="br-s">${esc(b.replace(/^AI/,''))}</i>`:`<span class="chip br-c">${esc(b)}</span> `; }
+function vTimetable(){ if(!S.calBranch) S.calBranch=brHome(); const prev=S.brScope, pc=S.campusScope; S.brScope=S.calCampus?'*':S.calBranch; S.campusScope=!!S.calCampus; try{ return vTimetable0(); } finally{ S.brScope=prev; S.campusScope=pc; } }
+function brTag(c,short){ if(S.calBranch!=='*'&&!S.calCampus) return ''; const b=brOf(c); return short?`<i class="br-s">${esc(b.replace(/^AI/,''))}</i>`:`<span class="chip br-c">${esc(b)}</span> `; }
 function brTabs(){ const all=Object.values(D().courses||{}); const n={}; all.forEach(c=>{ const b=brOf(c); n[b]=(n[b]||0)+1; });
   const extra=Object.keys(n).filter(b=>!BRANCHES.includes(b)); const L=[['*','전체 지점',all.length],...[...BRANCHES,...extra].map(b=>[b,b,n[b]||0])];
-  return `<div class="br-tabs" role="tablist" aria-label="지점">${L.map(([k,l,c])=>`<button class="${S.calBranch===k?'on':''}" data-act="calBr" data-k="${esc(k)}">${esc(l)}<small class="num">${c}</small></button>`).join('')}</div>`; }
+  return `<div class="br-tabs" role="tablist" aria-label="지점">${L.map(([k,l,c])=>`<button class="${!S.calCampus&&S.calBranch===k?'on':''}" data-act="calBr" data-k="${esc(k)}">${esc(l)}<small class="num">${c}</small></button>`).join('')}<span class="br-sep" aria-hidden="true"></span><button class="campus ${S.calCampus?'on':''}" data-act="calCampus">AI캠퍼스<small class="num">${all.filter(isCampus).length}</small></button></div>`; }
 /* 검색: 지점 탭과 상관없이 모든 지점에서 찾고, 같은 과목이어도 지점별로 나눠 보여 줘요 */
 function calHitsBr(cq,t){
   const f=S.calFilter; const nq=cq.toLowerCase().replace(/\s/g,'');
@@ -3579,7 +3585,7 @@ function calHitsBr(cq,t){
     if(hay.toLowerCase().replace(/\s/g,'').includes(nq)) return true;
     if(/^[ㄱ-ㅎ]+$/.test(nq)&&typeof choOf==='function') return choOf(hay).replace(/\s/g,'').includes(nq);
     return typeof qsNorm==='function'&&qsNorm(hay).includes(qsNorm(cq)); };
-  const L=Object.values(D().courses||{}).filter(c=>c&&(f==='all'||c.kind===f)&&hit(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  const L=Object.values(D().courses||{}).filter(c=>c&&(f==='all'||c.kind===f)&&(!S.calCampus||isCampus(c))&&hit(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   if(!L.length) return `<div class="cal-hits"><span>"${esc(cq)}"</span><em>모든 지점에서 맞는 과목이 없어요</em></div>`;
   const g={}; L.forEach(c=>{ const b=brOf(c); (g[b]=g[b]||[]).push(c); });
   const cur=S.calBranch; const order=[...BRANCHES,...Object.keys(g).filter(b=>!BRANCHES.includes(b))].filter(b=>g[b]).sort((a,b)=>(b===cur)-(a===cur));
@@ -3851,6 +3857,7 @@ function drawCourse(){
       <label class="field"><span>종강일 <small style="color:var(--faint)">(비우면 회차로 계산)</small></span><input id="cfEnd" class="in" type="date" value="${c.end||''}"></label>
       <label class="field"><span>총 회차</span><input id="cfTotal" class="in" type="number" min="1" value="${c.total||''}" placeholder="예: 20"></label>
       <div class="field"><span>공휴일</span><label class="check" style="height:40px"><input id="cfHol" type="checkbox" ${c.skipHol!==false?'checked':''}>공휴일은 수업 없음</label></div>
+      <div class="field"><span>분류</span><label class="check" style="height:40px"><input id="cfCampus" type="checkbox" ${isCampus(c)?'checked':''}>AI캠퍼스 과정</label></div>
       <label class="field"><span>안내문 과목명 <small style="color:var(--faint)">(비우면 자동)</small></span><input id="cfSubject" class="in" value="${esc(c.subject||'')}" placeholder="${esc(subjectOf({...c,subject:''}))}"></label>
       <label class="field"><span>안내문 요일 표기 <small style="color:var(--faint)">(비우면 자동)</small></span><input id="cfDayText" class="in" value="${esc(c.dayText||'')}" placeholder="${esc(noticeDays({...c,dayText:''}))}"></label>
       <label class="field"><span>줌 계정</span><select id="cfZoom" class="in"><option value="">강의실로 자동 선택</option>${(S.settings.zooms||[]).map(z=>`<option value="${esc(z.k)}" ${c.zoom===z.k?'selected':''}>${esc(z.k)}계정 · ${esc(z.id)}</option>`).join('')}<option value="none" ${c.zoom==='none'?'selected':''}>줌 안내 없음</option></select></label>
@@ -3881,7 +3888,7 @@ function drawCourse(){
 function readCourseForm(){
   const c=CM.draft; const v=id=>$('#'+id)?$('#'+id).value:null; if(!$('#cfName')) return c;
   c.name=v('cfName').trim(); c.kind=v('cfKind'); c.time=v('cfTime').trim(); c.start=v('cfStart')||null; c.end=v('cfEnd')||null;
-  c.total=parseInt(v('cfTotal'),10)||null; c.skipHol=$('#cfHol').checked; c.teacher=v('cfTeacher').trim(); c.room=v('cfRoom').trim(); c.memo=v('cfMemo'); c.subject=v('cfSubject').trim(); c.dayText=v('cfDayText').trim(); c.zoom=v('cfZoom'); if($('#cfBranch')) c.branch=v('cfBranch');
+  c.total=parseInt(v('cfTotal'),10)||null; c.skipHol=$('#cfHol').checked; c.teacher=v('cfTeacher').trim(); c.room=v('cfRoom').trim(); c.memo=v('cfMemo'); c.subject=v('cfSubject').trim(); c.dayText=v('cfDayText').trim(); c.zoom=v('cfZoom'); if($('#cfBranch')) c.branch=v('cfBranch'); if($('#cfCampus')){ const on=$('#cfCampus').checked; if(on===campusAuto(c)) delete c.campus; else c.campus=on; }
   return c;
 }
 function saveCourseNow(){ const c=CM.draft; store.put('courses',clone(c)); }
@@ -9893,8 +9900,9 @@ const ACT={
   calNext:()=>{ const [y,m]=S.calMonth.split('-').map(Number); S.calMonth=ym(ymd(new Date(y,m,1))); S.calSel=null; render(); },
   calToday:()=>{ S.calMonth=ym(todayStr()); S.calSel=todayStr(); render(); },
   calQClear:()=>{ S.calQ=''; render(); },
-  calBr:el=>{ S.calBranch=el.dataset.k; S.calSel=null; render(); },
-  calJumpBr:el=>{ const d=el.dataset.d; if(S.calBranch!=='*') S.calBranch=el.dataset.br; if(d){ S.calMonth=ym(d); S.calSel=d; } render(); },
+  calBr:el=>{ S.calBranch=el.dataset.k; S.calCampus=false; S.calSel=null; render(); },
+  calCampus:()=>{ S.calCampus=!S.calCampus; S.calSel=null; render(); },
+  calJumpBr:el=>{ const d=el.dataset.d; if(S.calBranch!=='*'&&!S.calCampus) S.calBranch=el.dataset.br; if(d){ S.calMonth=ym(d); S.calSel=d; } render(); },
   imBrPick:el=>{ const b=el.dataset.k, f=BR_ASK; BR_ASK=null; closeModal(); if(f) f(b); },
   calJump:el=>{ const d=el.dataset.d; if(!d) return; S.calMonth=ym(d); S.calSel=d; render(); },
   calFilter:el=>{ S.calFilter=el.dataset.k; render(); },
