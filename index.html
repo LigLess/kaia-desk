@@ -2293,6 +2293,14 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .chip.br-c{margin-right:4px}
 .im-br{font-size:13px;color:var(--muted)}.im-br b{color:var(--fg)}
 .br-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+
+.sf-link{display:flex;flex-direction:column;gap:8px}
+.sf-lr{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.sf-lr>b{font-weight:600;min-width:120px;font-size:13px}
+.sf-lr>select{flex:1;min-width:220px}
+.sf-lr>input[data-k=name]{flex:1;min-width:140px}
+.sf-lr>input[type=date]{width:150px}
+.sf-til{color:var(--muted)}
 </style>
 </head>
 <body>
@@ -3870,7 +3878,7 @@ function drawStudent(){
     <label class="field"><span>지원 유형</span><input id="sfFunding" class="in" value="${esc(s.funding||'')}" placeholder="예: 내일배움카드, SKT 뉴딜"></label>
     <label class="field"><span>목표 · 관심 (한 줄)</span><input id="sfGoal" class="in" value="${esc(s.goal||'')}" placeholder="예: 비전공 · 정처기 후 백엔드 취업"></label>
     <div class="field full"><span>수강 과목</span>${relevant.length>6?`<div class="cp sf-q"><span class="cp-ic">${ic('search')}</span><input id="sfSubjQ" class="in cp-in-plain" placeholder="과목 검색 — 이름 일부나 초성(ㅍㅇㅆ)" autocomplete="off"></div>`:''}<div class="sf-subj">${(()=>{ const g=courseGroups(relevant).sort((a,b)=>(b.ids.some(id=>s.courses.includes(id))-a.ids.some(id=>s.courses.includes(id)))||a.name.localeCompare(b.name,'ko')); return g.length?g.map(x=>`<label class="check"><input type="checkbox" class="sfN" data-ids="${x.ids.join(',')}" ${x.ids.some(id=>s.courses.includes(id))?'checked':''}>${esc(x.name)}</label>`).join(''):'<span style="color:var(--faint);font-size:13px">등록된 과정이 없어요. 시간표를 먼저 올려 주세요.</span>'; })()}<span id="sfSubjNone" hidden style="color:var(--faint);font-size:13px">찾는 과목이 없어요</span></div></div>
-    ${(s.prevCourses||[]).length?`<div class="field full"><span>시간표에 없는 수강 이력 <small style="color:var(--faint)">(이전 프로그램 · 같은 날짜 수업이 시간표에 올라오면 자동 연결)</small></span><div class="btns">${s.prevCourses.map(p=>typeof p==='string'?{name:p}:p).map(p=>`<span class="chip">${esc(p.name)}${p.start?` ${yyDot(p.start)}~${yyDot(p.end)}`:''}${p.att?` · 출석 ${p.att}회`:''}</span>`).join('')}</div></div>`:''}
+    ${stuLinkRows(s)}${stuPrevRows(s)}
     <label class="field full"><span>메모</span><textarea id="sfMemo" class="in" rows="5">${esc(s.memo||'')}</textarea></label>
     <div class="field full wk-hint">상담 · 통화 · 진단 기록과 콜백은 <b>기록</b> 탭, 과제 제작 · 제출 · 채점은 왼쪽 메뉴 <b>과제</b> 화면, 자소서 · 면접 첨삭은 <b>첨삭</b> 탭에서 관리해요.</div>
   </div></div>`}<footer>${s.id?`<button class="btn danger" data-act="delStudent" style="margin-right:auto">${ic('trash')}삭제</button>`:''}<button class="btn" data-act="vsOpen" data-id="${s.id||''}">${ic('send')}상담 예약 안내</button><button class="btn ghost" data-act="close">취소</button><button class="btn pri" data-act="saveStudent">${s.id?'저장':'추가'}</button></footer>`;
@@ -3880,6 +3888,25 @@ function readStudentForm(){ const s=SM; if(!$('#sfName')) return s; s.name=$('#s
   let ids=[...s.courses]; $$('.sfN').forEach(x=>{ const g=x.dataset.ids.split(','); const had=ids.filter(id=>g.includes(id));
     if(!x.checked) ids=ids.filter(id=>!g.includes(id)); else if(!had.length){ const pick=pickCourse(g); if(pick) ids.push(pick); } });
   s.courses=ids; return s; }
+/* ===== 학생이 듣는 수업의 날짜 고치기 =====
+   과목 체크는 이름으로만 묶여 있어서, 인트라넷에서 여러 과목을 넣으면 다른 달 반에 연결될 때가 있어요.
+   과목마다 '어느 반(개강~종강)'인지 고르고, 시간표에 없는 날짜면 이력으로 옮겨 날짜를 직접 적어요 */
+function stuCls(c){ const d=(c.days&&c.days.length?c.days:(typeof defaultDays==='function'?defaultDays(c):[])).map(x=>DOW[x]).join(''); return `${c.start?yyDot(c.start):'?'}~${courseEnd(c)?yyDot(courseEnd(c)):'?'}${d?' · '+d:''}${c.time?' '+c.time:''}`; }
+function stuLinkRows(s){ const cs=(s.courses||[]).map(id=>D().courses[id]).filter(Boolean).sort((a,b)=>(a.start||'').localeCompare(b.start||'')); if(!cs.length) return '';
+  const all=Object.values(D().courses||{});
+  return `<div class="field full"><span>수강 날짜 <small style="color:var(--faint)">(학생이 실제로 듣는 반을 고르세요 · 시간표에 없는 날짜면 맨 아래 항목)</small></span><div class="sf-link">${cs.map(c=>{
+    const same=all.filter(y=>cNameK(y)===cNameK(c)&&brOf(y)===brOf(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+    return `<div class="sf-lr"><b>${esc(c.name)}</b><select class="in sfLink" data-old="${c.id}">${same.map(y=>`<option value="${y.id}" ${y.id===c.id?'selected':''}>${esc(stuCls(y))}</option>`).join('')}<option value="__prev">시간표에 없는 날짜 → 직접 입력</option></select></div>`; }).join('')}</div></div>`; }
+function stuPrevRows(s){ const P=(s.prevCourses||[]).map(p=>typeof p==='string'?{name:p}:p); if(!P.length) return '';
+  return `<div class="field full"><span>시간표에 없는 수강 이력 <small style="color:var(--faint)">(날짜를 직접 고칠 수 있어요 · 같은 날짜 수업이 시간표에 올라오면 자동 연결)</small></span><div class="sf-link">${P.map((p,i)=>`<div class="sf-lr"><input class="in sfPv" data-i="${i}" data-k="name" value="${esc(p.name||'')}" placeholder="과목명"><input class="in sfPv" type="date" data-i="${i}" data-k="start" value="${esc(p.start||'')}"><span class="sf-til">~</span><input class="in sfPv" type="date" data-i="${i}" data-k="end" value="${esc(p.end||'')}"><button type="button" class="btn sm ghost" data-act="sfPvDel" data-i="${i}" aria-label="이력 지우기">${ic('trash')}</button></div>`).join('')}</div></div>`; }
+function stuRedraw(){ readStudentForm(); const sh=modalEl&&modalEl.querySelector('.sheet'); const y=sh?sh.scrollTop:0; drawStudent(); const sh2=modalEl&&modalEl.querySelector('.sheet'); if(sh2) sh2.scrollTop=y; }
+document.addEventListener('change',e=>{ const el=e.target; if(!modalEl||modalEl._kind!=='student'||!SM) return;
+  if(el.classList.contains('sfLink')){ const old=el.dataset.old, nv=el.value; readStudentForm();
+    if(nv==='__prev'){ const c=D().courses[old]; SM.courses=SM.courses.filter(x=>x!==old); if(c) SM.prevCourses=[...(SM.prevCourses||[]).map(p=>typeof p==='string'?{name:p}:p),{name:c.name,start:c.start||'',end:courseEnd(c)||''}]; }
+    else SM.courses=SM.courses.map(x=>x===old?nv:x).filter((x,i,a)=>a.indexOf(x)===i);
+    const sh=modalEl.querySelector('.sheet'); const y=sh?sh.scrollTop:0; drawStudent(); const sh2=modalEl&&modalEl.querySelector('.sheet'); if(sh2) sh2.scrollTop=y; return; }
+  if(el.classList.contains('sfPv')){ const i=+el.dataset.i; const P=(SM.prevCourses||[]).map(p=>typeof p==='string'?{name:p}:p); if(!P[i]) return; P[i]={...P[i],[el.dataset.k]:el.value.trim()}; SM.prevCourses=P; return; }
+  if(el.classList.contains('sfN')) stuRedraw(); });
 /* 같은 이름의 수업(여러 달)을 과목 하나로 묶음 */
 function courseGroups(cs){ const m=new Map(); cs.forEach(c=>{ const k=String(c.name||'').trim(); if(!k) return; if(!m.has(k)) m.set(k,[]); m.get(k).push(c.id); }); return [...m].map(([name,ids])=>({name,ids})).sort((a,b)=>a.name.localeCompare(b.name,'ko')); }
 /* 과목을 체크하면 연결할 수업: 지금 진행 중 → 가장 가까운 예정 → 가장 최근 */
@@ -9896,6 +9923,7 @@ const ACT={
   /* student modal */
   addLog:()=>{ readStudentForm(); const t=$('#lgText').value.trim(); if(!t) return; SM.logs=[...(SM.logs||[]),{d:$('#lgDate').value||todayStr(),t}]; drawStudent(); },
   rmLog:el=>{ readStudentForm(); SM.logs.splice(+el.dataset.i,1); drawStudent(); },
+  sfPvDel:el=>{ readStudentForm(); const i=+el.dataset.i; SM.prevCourses=(SM.prevCourses||[]).filter((_,k)=>k!==i); stuRedraw(); },
   saveStudent:()=>{ const s=readStudentForm(); if(!s.name){ toast('이름을 적어 주세요',''); return; }
     const lg=$('#lgText')&&$('#lgText').value.trim(); if(lg) s.logs=[...(s.logs||[]),{d:$('#lgDate').value||todayStr(),t:lg}];
     const isNew=!s.id; if(isNew){ s.id=uid('s'); s.at=Date.now(); } const o=clone(s); ['_tab','_lk','_paste','_cb','_asNew','_dk'].forEach(k=>delete o[k]); store.put('students',o); closeModal(); toast(isNew?'학생을 추가했어요':'저장했어요',''); render(); },
