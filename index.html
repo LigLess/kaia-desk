@@ -2277,6 +2277,22 @@ body:is([data-bg="aurora"],[data-bg="ocean"],[data-bg="opal"],[data-bg="sunset"]
 body.dark:not([data-bg="lounge"]) .dh-stat.hot:not(#z){background:linear-gradient(var(--accent-soft),var(--accent-soft)),color-mix(in srgb,var(--bg) 60%,transparent)}
 body:not([data-bg="lounge"]):not([data-bg="emerald"]) .dh-stat.hot .go:not(#z){color:var(--on-acc,#fff)}
 body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(--muted) 45%,var(--fg))}
+
+.br-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 14px}
+.br-tabs button{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);font:inherit;font-size:13px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+.br-tabs button small{font-size:11px;opacity:.6}
+.br-tabs button:hover{color:var(--fg)}
+.br-tabs button.on{background:var(--surface);color:var(--fg);border-color:var(--line);box-shadow:0 1px 3px rgba(16,16,24,.12)}
+.br-tabs button.on small{opacity:.75}
+.br-hits{display:flex;flex-direction:column;gap:6px;margin:0 0 12px}
+.br-hh{font-size:12.5px;color:var(--muted)}
+.cal-hits.br-g{margin:0}
+.cal-hits.br-g>span b{font-weight:600;color:var(--fg);margin-right:2px}
+.qs-c small{opacity:.6;margin-left:2px}
+.br-s{font-style:normal;opacity:.7;margin-right:3px}
+.chip.br-c{margin-right:4px}
+.im-br{font-size:13px;color:var(--muted)}.im-br b{color:var(--fg)}
+.br-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 </style>
 </head>
 <body>
@@ -2928,7 +2944,13 @@ const S={real:{courses:{},students:{},tasks:{},snippets:{},quotes:{}},ex:null,se
   view:'home',calMonth:null,calSel:null,calFilter:'all',stuQ:'',stuStatus:'all',stuCourse:'all',noticeCourse:null,noticeStage:null,progFilter:'run',taskFilter:'open',locked:false,pinBuf:'',collapsed:lsGet('md.mini')==='1'};
 const D=()=>S.demo?S.ex:S.real;
 const COLS=['courses','students','tasks','snippets','quotes'];
-const list=col=>Object.values(D()[col]||{});
+/* 지점: 과정(시간표)마다 지점이 있어요. 지점이 비어 있으면 우리 지점(AI부산).
+   다른 지점 시간표는 시간표 화면에서 보고 찾기만 하고, 알림 · 개강안내 · 견적서 · 학생 연결은 우리 지점 과정만 써요 */
+const BRANCHES=['AI부산','AI강남','AI신촌','AI인천','AI대구','AI대전','AI노원'];
+const brHome=()=>(S.settings&&S.settings.homeBranch)||'AI부산';
+const brOf=c=>(c&&c.branch)||brHome();
+const isMyBr=c=>brOf(c)===brHome();
+const list=col=>{ const a=Object.values(D()[col]||{}); if(col!=='courses') return a; const sc=S.brScope||brHome(); return sc==='*'?a:a.filter(c=>brOf(c)===sc); };
 
 function normSettings(d){ const o={...clone(DEFAULT_SETTINGS),...d,tpl:{...TPL_DEFAULT,...(d.tpl||{})}}; if(o.tpl.s7===OLD_S7) o.tpl.s7=TPL_DEFAULT.s7; if(!Array.isArray(o.zooms)) o.zooms=clone(DEFAULT_SETTINGS.zooms); else if(!o.zoomsV2){ const have=new Set(o.zooms.map(z=>z.k)); o.zooms=[...o.zooms,...DEFAULT_SETTINGS.zooms.filter(z=>!have.has(z.k))].sort((a,b)=>a.k.localeCompare(b.k)); o.zoomsV2=true; } if(!o.rooms||typeof o.rooms!=='object') o.rooms=clone(DEFAULT_SETTINGS.rooms); if(!o.themeV2){ o.theme='studio'; o.themeV2=true; } if(!o.themeV3){ o.theme='jarvis'; o.themeV3=true; } if(!o.themeV4){ if(o.theme==='jarvis') o.theme='jarvisLight'; o.themeV4=true; } return o; }
 /* ---------- storage ---------- */
@@ -3455,7 +3477,7 @@ function vHomeLight(){
   </div></div>`;
 }
 
-function vTimetable(){
+function vTimetable0(){
   const t=todayStr(); if(!S.calMonth) S.calMonth=ym(t);
   const [Y,M]=S.calMonth.split('-').map(Number);
   const first=new Date(Y,M-1,1); const gridStart=addDays(ymd(first),-first.getDay());
@@ -3473,14 +3495,14 @@ function vTimetable(){
     const hol=HOLIDAYS[x];
     cells+=`<div class="c ${ym(x)!==S.calMonth?'out':''} ${x===t?'today':''} ${S.calSel===x?'sel':''} ${dd.getDay()===0?'sun':''} ${dd.getDay()===6?'sat':''} ${hol?'hd':''}" data-act="calSel" data-d="${x}">
       <div class="n"><b>${dd.getDate()}</b>${hol?`<span class="hol">${hol}</span>`:''}</div>
-      ${evs.slice(0,3).map(e=>`<div class="ev ${e.k}">${e.k==='s'?'개강':'종강'} ${esc(e.c.name)}</div>`).join('')}${evs.length>3?`<div class="more">+${evs.length-3}</div>`:''}
+      ${evs.slice(0,3).map(e=>`<div class="ev ${e.k}">${e.k==='s'?'개강':'종강'} ${brTag(e.c,1)}${esc(e.c.name)}</div>`).join('')}${evs.length>3?`<div class="more">+${evs.length-3}</div>`:''}
       <div class="dots">${evs.map(e=>`<i class="${e.k}"></i>`).join('')}</div>
       ${runCount[x]?`<div class="run">수업 ${runCount[x]}</div>`:''}</div>`; }
   let selBox='';
   if(S.calSel){ const x=S.calSel; const evs=ev[x]||[]; const running=cs.filter(c=>sessionsOf(c).includes(x));
     selBox=`<div class="cal-day"><h2 style="margin-bottom:6px">${fmtKo(x)}${HOLIDAYS[x]?` <span class="chip bad">${HOLIDAYS[x]}</span>`:''}</h2><div class="list">
-      ${evs.map(e=>`<div class="row click" data-act="openCourse" data-id="${e.c.id}"><span class="dbadge ${e.k}">${e.k==='s'?'개강':'종강'}</span><div class="grow"><div class="t1">${esc(e.c.name)}</div><div class="t2">${daysHtml(e.c)} ${esc(e.c.time||'')} · ${esc(e.c.room||'')}</div></div></div>`).join('')}
-      ${running.filter(c=>!evs.some(e=>e.c.id===c.id)).map(c=>{const p=progOf(c);return `<div class="row click" data-act="openCourse" data-id="${c.id}" data-tab="prog"><span class="dbadge n">${p.ss.indexOf(x)+1}회차</span><div class="grow"><div class="t1">${esc(c.name)}</div><div class="t2">${daysHtml(c)} ${esc(c.time||'')} · ${esc(c.room||'')}</div></div></div>`}).join('')}
+      ${evs.map(e=>`<div class="row click" data-act="openCourse" data-id="${e.c.id}"><span class="dbadge ${e.k}">${e.k==='s'?'개강':'종강'}</span><div class="grow"><div class="t1">${brTag(e.c)}${esc(e.c.name)}</div><div class="t2">${daysHtml(e.c)} ${esc(e.c.time||'')} · ${esc(e.c.room||'')}</div></div></div>`).join('')}
+      ${running.filter(c=>!evs.some(e=>e.c.id===c.id)).map(c=>{const p=progOf(c);return `<div class="row click" data-act="openCourse" data-id="${c.id}" data-tab="prog"><span class="dbadge n">${p.ss.indexOf(x)+1}회차</span><div class="grow"><div class="t1">${brTag(c)}${esc(c.name)}</div><div class="t2">${daysHtml(c)} ${esc(c.time||'')} · ${esc(c.room||'')}</div></div></div>`}).join('')}
       ${!evs.length&&!running.length?'<div class="empty">이 날은 수업이 없어요.</div>':''}</div></div>`; }
   const monthCs=cs.filter(c=>c.start&&c.start<=mEnd&&courseEnd(c)>=mStart).sort((a,b)=>a.start<b.start?-1:1);
   return `<div class="view">
@@ -3490,23 +3512,54 @@ function vTimetable(){
      <button class="btn" data-act="tplXlsx">${ic('dl')}양식 받기</button>
      <button class="btn" data-act="ics">${ic('cal')}휴대폰 달력으로 보내기</button>
      <button class="btn" data-act="newCourse">${ic('plus')}과정 추가</button>`)}
+  ${brTabs()}
   <section class="pane">
     <div class="btns" style="justify-content:space-between;margin-bottom:14px">
       <div class="btns"><button class="btn sm" data-act="calPrev" aria-label="이전 달">${ic('left')}</button><b style="font-size:17px;font-weight:600;min-width:120px;text-align:center" class="num">${Y}년 ${M}월</b><button class="btn sm" data-act="calNext" aria-label="다음 달">${ic('right')}</button><button class="btn sm ghost" data-act="calToday">오늘</button></div>
       <div class="btns"><div class="cal-q"><input id="calQ" class="in" placeholder="과목 검색 (초성 OK)" value="${esc(S.calQ||'')}" autocomplete="off">${cq?'<button class="cal-qx" data-act="calQClear" aria-label="검색 지우기">×</button>':''}</div>
       <div class="seg">${[['all','전체'],['평일','평일'],['주말','주말']].map(([k,l])=>`<button class="${f===k?'on':''}" data-act="calFilter" data-k="${k}">${l}</button>`).join('')}</div></div>
     </div>
-    ${cq?(()=>{ const L=cs.slice().sort((a,b)=>(a.start||'').localeCompare(b.start||'')); const up=L.filter(c=>courseEnd(c)>=t);
-      return `<div class="cal-hits"><span>"${esc(cq)}" ${L.length}개 반${up.length!==L.length?` · 진행/예정 ${up.length}`:''}</span>${(up.length?up:L).slice(0,8).map(c=>`<button class="qs-c" data-act="calJump" data-d="${c.start}">${fmtMD(c.start)} ${esc(c.name)}</button>`).join('')}${!L.length?'<em>맞는 과목이 없어요</em>':''}</div>`; })():''}
+    ${cq?calHitsBr(cq,t):''}
     <div class="cal">${[...DOW].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div>
     ${selBox}
   </section>
   <section class="pane"><h2>${M}월 과정 <small>${monthCs.length}개 · 진행 중 포함</small></h2>
     ${monthCs.length?`<div class="tablewrap"><table class="t"><thead><tr><th>구분</th><th>과정명</th><th>기간</th><th class="hide-m">요일 · 시간</th><th class="hide-m">회차</th><th>학생</th><th>상태</th></tr></thead><tbody>
-    ${monthCs.map(c=>{const s=courseStatus(c);const p=progOf(c);return `<tr class="click" data-act="openCourse" data-id="${c.id}"><td><span class="chip ${c.kind==='주말'?'cyan':''}">${esc(c.kind||'기타')}</span></td><td class="wrap">${esc(c.name)}</td><td class="num">${fmtMD(c.start)} ~ ${fmtMD(courseEnd(c))}</td><td class="hide-m">${daysHtml(c)}<div class="t-time">${esc(c.time||'')}</div></td><td class="hide-m num">${p.total}회${c.total&&c.total!==p.total?' <span class="chip warn">표 '+c.total+'</span>':''}</td><td class="num">${studentsIn(c.id).length}명</td><td><span class="chip ${s.chip}">${s.label}</span></td></tr>`}).join('')}
+    ${monthCs.map(c=>{const s=courseStatus(c);const p=progOf(c);return `<tr class="click" data-act="openCourse" data-id="${c.id}"><td><span class="chip ${c.kind==='주말'?'cyan':''}">${esc(c.kind||'기타')}</span></td><td class="wrap">${brTag(c)}${esc(c.name)}</td><td class="num">${fmtMD(c.start)} ~ ${fmtMD(courseEnd(c))}</td><td class="hide-m">${daysHtml(c)}<div class="t-time">${esc(c.time||'')}</div></td><td class="hide-m num">${p.total}회${c.total&&c.total!==p.total?' <span class="chip warn">표 '+c.total+'</span>':''}</td><td class="num">${studentsIn(c.id).length}명</td><td><span class="chip ${s.chip}">${s.label}</span></td></tr>`}).join('')}
     </tbody></table></div>`:`<div class="empty"><b>${M}월에 등록된 과정이 없어요</b>위의 "엑셀 올리기"로 이번 달 시간표를 넣어 주세요. 형식이 달라도 제목줄(과정명 · 개강일 · 종강일 · 요일 · 시간)을 찾아 읽어요.</div>`}
   </section></div>`;
 }
+
+/* ---------- 지점별 시간표 ---------- */
+let BR_ASK=null;
+function vTimetable(){ if(!S.calBranch) S.calBranch=brHome(); const prev=S.brScope; S.brScope=S.calBranch; try{ return vTimetable0(); } finally{ S.brScope=prev; } }
+function brTag(c,short){ if(S.calBranch!=='*') return ''; const b=brOf(c); return short?`<i class="br-s">${esc(b.replace(/^AI/,''))}</i>`:`<span class="chip br-c">${esc(b)}</span> `; }
+function brTabs(){ const all=Object.values(D().courses||{}); const n={}; all.forEach(c=>{ const b=brOf(c); n[b]=(n[b]||0)+1; });
+  const extra=Object.keys(n).filter(b=>!BRANCHES.includes(b)); const L=[['*','전체 지점',all.length],...[...BRANCHES,...extra].map(b=>[b,b,n[b]||0])];
+  return `<div class="br-tabs" role="tablist" aria-label="지점">${L.map(([k,l,c])=>`<button class="${S.calBranch===k?'on':''}" data-act="calBr" data-k="${esc(k)}">${esc(l)}<small class="num">${c}</small></button>`).join('')}</div>`; }
+/* 검색: 지점 탭과 상관없이 모든 지점에서 찾고, 같은 과목이어도 지점별로 나눠 보여 줘요 */
+function calHitsBr(cq,t){
+  const f=S.calFilter; const nq=cq.toLowerCase().replace(/\s/g,'');
+  const hit=c=>{ const hay=(c.name||'')+' '+(c.subject||'')+' '+(typeof subjectOf==='function'?subjectOf(c):'');
+    if(hay.toLowerCase().replace(/\s/g,'').includes(nq)) return true;
+    if(/^[ㄱ-ㅎ]+$/.test(nq)&&typeof choOf==='function') return choOf(hay).replace(/\s/g,'').includes(nq);
+    return typeof qsNorm==='function'&&qsNorm(hay).includes(qsNorm(cq)); };
+  const L=Object.values(D().courses||{}).filter(c=>c&&(f==='all'||c.kind===f)&&hit(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  if(!L.length) return `<div class="cal-hits"><span>"${esc(cq)}"</span><em>모든 지점에서 맞는 과목이 없어요</em></div>`;
+  const g={}; L.forEach(c=>{ const b=brOf(c); (g[b]=g[b]||[]).push(c); });
+  const cur=S.calBranch; const order=[...BRANCHES,...Object.keys(g).filter(b=>!BRANCHES.includes(b))].filter(b=>g[b]).sort((a,b)=>(b===cur)-(a===cur));
+  return `<div class="br-hits"><div class="br-hh">"${esc(cq)}" 모든 지점 ${L.length}개 반 · ${order.length}개 지점</div>${order.map(b=>{ const cs=g[b]; const up=cs.filter(c=>courseEnd(c)>=t);
+    return `<div class="cal-hits br-g"><span><b>${esc(b)}</b> ${cs.length}개 반${up.length!==cs.length?` · 진행/예정 ${up.length}`:''}</span>${(up.length?up:cs).slice(0,8).map(c=>`<button class="qs-c" data-act="calJumpBr" data-br="${esc(b)}" data-d="${c.start||''}" title="${esc(daysText(c))} ${esc(c.time||'')}">${c.start?fmtMD(c.start)+' ':''}${esc(c.name)}${c.time?` <small>${esc(c.time)}</small>`:''}</button>`).join('')}${(up.length?up:cs).length>8?`<em>외 ${(up.length?up:cs).length-8}개</em>`:''}</div>`; }).join('')}</div>`; }
+function daysText(c){ try{ return (c.days&&c.days.length?c.days:defaultDays(c)).map(d=>DOW[d]).join(''); }catch(e){ return ''; } }
+/* 가져오기: 지금 보고 있는 지점으로. '전체 지점'이면 어느 지점인지 먼저 물어봐요 */
+function brAsk(then){ const k=S.view==='timetable'?S.calBranch:brHome(); if(k&&k!=='*') return then(k);
+  BR_ASK=then; openModal(`${mHead('어느 지점 시간표인가요?')}<div class="body"><div class="br-pick">${BRANCHES.map(b=>`<button class="btn" data-act="imBrPick" data-k="${b}">${b}</button>`).join('')}</div></div>`,''); modalEl._kind='brask'; }
+{ const hx=handleXlsx; handleXlsx=function(files){ return brAsk(b=>{ S._imBr=b; return hx(files); }); };
+  const pp=pasteParse; pasteParse=function(){ const r=pp.apply(this,arguments); return r; };
+  const op=openPasteImport; openPasteImport=function(){ return brAsk(b=>{ S._imBr=b; return op(); }); };
+  const di=drawImport; drawImport=function(){ if(!IM.br) IM.br=S._imBr||brHome(); const pv=S.brScope; S.brScope=IM.br; try{ return di.apply(this,arguments); } finally{ S.brScope=pv; } };
+  const dn=doImport; doImport=function(){ if(!IM.br) IM.br=S._imBr||brHome(); const pv=S.brScope; S.brScope=IM.br; try{ return dn.apply(this,arguments); } finally{ S.brScope=pv; } };
+  const rm=remapImport; remapImport=function(){ const pv=S.brScope; S.brScope=IM.br||brHome(); try{ return rm.apply(this,arguments); } finally{ S.brScope=pv; } }; }
 
 function subjectGroups(){
   const t=todayStr(); const g={};
@@ -3739,7 +3792,7 @@ const mHead=t=>`<header><h3>${t}</h3><button class="btn sm ghost" data-act="clos
 let CM={id:null,tab:'info',draft:null};
 function openCourse(id,tab='info'){ if(tab==='prog') tab='info';
   const c=id?D().courses[id]:null;
-  CM={id,tab,draft:c?clone(c):{id:null,name:'',kind:'평일',days:[1,2,3,4,5],daysB:null,time:'',start:todayStr(),end:'',total:null,teacher:'',room:'',memo:'',skipHol:true,prog:{},skips:[],extras:[]}};
+  CM={id,tab,draft:c?clone(c):{id:null,name:'',branch:(S.calBranch&&S.calBranch!=='*')?S.calBranch:brHome(),kind:'평일',days:[1,2,3,4,5],daysB:null,time:'',start:todayStr(),end:'',total:null,teacher:'',room:'',memo:'',skipHol:true,prog:{},skips:[],extras:[]}};
   if(!id) CM.tab='info';
   drawCourse();
 }
@@ -3751,6 +3804,7 @@ function drawCourse(){
     const calc=sessionsOf(c); const mism=c.total&&c.end&&calc.length!==c.total;
     body=`<div class="form">
       <label class="field full"><span>과정명</span><input id="cfName" class="in" value="${esc(c.name)}" placeholder="예: 정보처리기사 실기 평일반"></label>
+      <label class="field"><span>지점</span><select id="cfBranch" class="in">${BRANCHES.map(b=>`<option ${brOf(c)===b?'selected':''}>${b}</option>`).join('')}</select></label>
       <label class="field"><span>구분</span><select id="cfKind" class="in">${['평일','주말','기타'].map(k=>`<option ${c.kind===k?'selected':''}>${k}</option>`).join('')}</select></label>
       <label class="field"><span>시간</span><input id="cfTime" class="in" value="${esc(c.time||'')}" placeholder="19:30–22:00"></label>
       <div class="field full"><span>수업 요일</span>
@@ -3792,7 +3846,7 @@ function drawCourse(){
 function readCourseForm(){
   const c=CM.draft; const v=id=>$('#'+id)?$('#'+id).value:null; if(!$('#cfName')) return c;
   c.name=v('cfName').trim(); c.kind=v('cfKind'); c.time=v('cfTime').trim(); c.start=v('cfStart')||null; c.end=v('cfEnd')||null;
-  c.total=parseInt(v('cfTotal'),10)||null; c.skipHol=$('#cfHol').checked; c.teacher=v('cfTeacher').trim(); c.room=v('cfRoom').trim(); c.memo=v('cfMemo'); c.subject=v('cfSubject').trim(); c.dayText=v('cfDayText').trim(); c.zoom=v('cfZoom');
+  c.total=parseInt(v('cfTotal'),10)||null; c.skipHol=$('#cfHol').checked; c.teacher=v('cfTeacher').trim(); c.room=v('cfRoom').trim(); c.memo=v('cfMemo'); c.subject=v('cfSubject').trim(); c.dayText=v('cfDayText').trim(); c.zoom=v('cfZoom'); if($('#cfBranch')) c.branch=v('cfBranch');
   return c;
 }
 function saveCourseNow(){ const c=CM.draft; store.put('courses',clone(c)); }
@@ -3929,6 +3983,7 @@ function drawImport(){
   const html=`${mHead('시간표 가져오기 · '+esc(IM.file))}<div class="body">
     ${sh.res.text?'<p style="margin:0;font-size:13px;color:var(--muted)">표 대신 개강안내 문자 형식(○날짜 · ○과목 …)으로 읽었어요.</p>':''}${sh.res.grid?'<p style="margin:0;font-size:13px;color:var(--muted)">학원 시간표(강의실 × 시간) 형식으로 읽었어요. 강의메모의 휴강일 · 수업시간 변경 · 회차까지 반영했어요.</p>':''}
     ${IM.sheets.length>1?`<div class="seg" style="flex-wrap:wrap">${IM.sheets.map((s,i)=>`<button class="${i===IM.si?'on':''}" data-act="imSheet" data-i="${i}">${esc(s.name)} ${s.res.items.length}</button>`).join('')}</div>`:''}
+    <div class="im-br">지점 <b>${esc(IM.br||brHome())}</b> 시간표로 가져와요. 같은 과정인지는 이 지점 안에서만 비교해요.</div>
     ${mapUI}
     ${items.length?`<div class="tablewrap"><table class="t"><thead><tr><th></th><th>과정명</th><th>강의실</th><th>개강</th><th>종강</th><th>요일 · 시간</th><th>회차</th><th>확인</th></tr></thead><tbody>
     ${items.map((it,i)=>{ const c=it.course; const k=IM.si+':'+i; const ss=sessionsOf(c);
@@ -3951,7 +4006,7 @@ function doImport(){
   let add=0,upd=0; const month={};
   IM.sheets.forEach((sh,si)=>sh.res.items.forEach((it,i)=>{ if(!IM.sel[si+':'+i]) return; const c=it.course;
     const ex=it.dup?matchExisting(c):imTarget(si+':'+i,c);
-    const cc={...c}; if(!cc.memo) delete cc.memo;
+    const cc={...c,branch:IM.br||brHome()}; if(!cc.memo) delete cc.memo;
     if(ex){ const df=courseDiff(ex,c); const nu={...ex,...cc,id:ex.id,prog:ex.prog||{},extras:ex.extras||[],subject:ex.subject||'',zoom:ex.zoom||'',src:IM.file};
       /* 일정 칸은 새 엑셀 값으로 확실히 바꿈 (빈 값이 예전 값을 남기지 않게) */
       ['start','days','daysB','time','end','total','fixedDates','skipHol','hours','cap','assigned','note','kind'].forEach(k=>{ nu[k]=cc[k]===undefined?null:cc[k]; });
@@ -7886,7 +7941,7 @@ function qpkgBar(q){ if(!q.pkg) return ''; const p=QPKG[q.pkg.i]; if(!p) return 
 const QS_ALIAS=[[/python|파이썬/g,'python'],[/java(?!script)|자바/g,'java'],[/c언어|c프로그래밍/g,'clang'],[/리눅스|linux/g,'linux'],[/데이터베이스|dbms/g,'dbms'],[/정보처리기사|정처기/g,'정보처리기사'],[/빅데이터/g,'bigdata'],[/웹개발|웹 개발/g,'web']];
 function qsNorm(s){ let t=String(s||'').toLowerCase().replace(/\/(주말|특|주말방특)$/,''); QS_ALIAS.forEach(([a,b])=>t=t.replace(a,b)); return t.replace(/[\s()\[\]·\-_.,&/]/g,''); }
 function qsList(){ if(typeof sessionsOf!=='function'||typeof D!=='function'||!D().courses) return [];
-  const from=addDays(todayStr(),-10); return Object.values(D().courses).filter(c=>c&&c.start&&c.start>=from).sort((a,b)=>a.start.localeCompare(b.start)); }
+  const from=addDays(todayStr(),-10); return Object.values(D().courses).filter(c=>c&&c.start&&c.start>=from&&isMyBr(c)).sort((a,b)=>a.start.localeCompare(b.start)); }
 const QS_STOP=/(평일반|주말반|대비반|평일|주말|과정|단기|반)/g;
 const qsBi=s=>{ const o=new Set(); for(let i=0;i<s.length-1;i++) o.add(s.slice(i,i+2)); return o; };
 function qsDice(a,b){ a=a.replace(QS_STOP,''); b=b.replace(QS_STOP,''); if(!a||!b) return 0; if(a===b) return 1; const A=qsBi(a), B=qsBi(b); let n=0; A.forEach(x=>{ if(B.has(x)) n++; }); return A.size+B.size?2*n/(A.size+B.size):0; }
@@ -9538,7 +9593,7 @@ window.islandProbe=function(){ try{ if(typeof S==='undefined'||!S.real) return {
   return {ready:true,web:ISLAND_WEB,team:S.mode==='gas',today:open.length,
     next:next?{text:String(next.text||'').slice(0,60),time:next.time||''}:null,
     list:tasks.slice(0,4).map(x=>({id:x.id,text:String(x.text||'').slice(0,70),time:x.time||'',done:!!x.done,late:x.due<t})),
-    courses:Object.values(D().courses||{}).filter(c=>c&&c.start&&c.start>=addDays(t,-3)&&c.start<=addDays(t,21)).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,6)
+    courses:Object.values(D().courses||{}).filter(c=>c&&isMyBr(c)&&c.start&&c.start>=addDays(t,-3)&&c.start<=addDays(t,21)).sort((a,b)=>a.start.localeCompare(b.start)).slice(0,6)
       .map(c=>{ const d=parseYmd(c.start); return {id:c.id,name:String(c.name||'').slice(0,40),when:(d.getMonth()+1)+'/'+d.getDate()+'('+DOW[d.getDay()]+') 개강'}; }),
     inflow:typeof inflowNew==='function'?inflowNew():0, visit:typeof vbNew==='function'?vbNew():0,
     q:__isl.q.splice(0)};
@@ -9784,6 +9839,9 @@ const ACT={
   calNext:()=>{ const [y,m]=S.calMonth.split('-').map(Number); S.calMonth=ym(ymd(new Date(y,m,1))); S.calSel=null; render(); },
   calToday:()=>{ S.calMonth=ym(todayStr()); S.calSel=todayStr(); render(); },
   calQClear:()=>{ S.calQ=''; render(); },
+  calBr:el=>{ S.calBranch=el.dataset.k; S.calSel=null; render(); },
+  calJumpBr:el=>{ const d=el.dataset.d; if(S.calBranch!=='*') S.calBranch=el.dataset.br; if(d){ S.calMonth=ym(d); S.calSel=d; } render(); },
+  imBrPick:el=>{ const b=el.dataset.k, f=BR_ASK; BR_ASK=null; closeModal(); if(f) f(b); },
   calJump:el=>{ const d=el.dataset.d; if(!d) return; S.calMonth=ym(d); S.calSel=d; render(); },
   calFilter:el=>{ S.calFilter=el.dataset.k; render(); },
   tplXlsx:()=>tplXlsx(),
