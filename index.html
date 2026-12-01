@@ -2303,6 +2303,20 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .sf-til{color:var(--muted)}
 
 .br-sep{width:1px;height:20px;align-self:center;background:var(--line);margin:0 4px}
+
+.nt-due .nt-card{border:1px solid var(--line);border-radius:12px;margin-top:8px;overflow:hidden}
+.nt-due .nt-head{display:flex;align-items:center;gap:12px;padding:12px 14px;cursor:pointer}
+.nt-due .nt-head:hover{background:var(--surface-2)}
+.nt-due .nt-head .grow{flex:1;min-width:0}
+.nt-due .nt-st{font-weight:500;color:var(--muted);margin-left:4px}
+.nt-due .nt-cnt{font-size:13px;color:var(--muted);white-space:nowrap}
+.nt-due .nt-cnt b{font-weight:700;color:var(--warn);margin-left:2px}
+.nt-due .nt-cnt b.ok{color:var(--ok,var(--muted))}
+.nt-due .nt-chev{width:16px;height:16px;color:var(--faint);transition:transform .2s}
+.nt-due .nt-card.open .nt-chev{transform:rotate(90deg)}
+.nt-due .nt-card.done{opacity:.75}
+.nt-due .nt-body{border-top:1px solid var(--line);padding:6px 14px 12px}
+@media (max-width:640px){.nt-due .nt-head{flex-wrap:wrap}.nt-due .nt-cnt{width:100%;padding-left:2px}}
 </style>
 </head>
 <body>
@@ -3562,6 +3576,33 @@ function brAsk(then){ const k=S.view==='timetable'?S.calBranch:brHome(); if(k&&k
   const dn=doImport; doImport=function(){ if(!IM.br) IM.br=S._imBr||brHome(); const pv=S.brScope; S.brScope=IM.br; try{ return dn.apply(this,arguments); } finally{ S.brScope=pv; } };
   const rm=remapImport; remapImport=function(){ const pv=S.brScope; S.brScope=IM.br||brHome(); try{ return rm.apply(this,arguments); } finally{ S.brScope=pv; } }; }
 
+/* ===== 개강안내 할 일: 개강 일주일 전 · 하루 전에 '누구에게 보내야 하는지' =====
+   일주일 전(D-7 ~ D-2)과 하루 전(D-1 ~ 당일) 안내를 따로 체크해요. 환불한 학생은 빼요 */
+const NT_STAGES=[{k:'w7',label:'개강하기 일주일 전',from:7,to:2},{k:'d1',label:'개강 하루 전',from:1,to:0}];
+function ntDueItems(){ const t=todayStr(); const out=[];
+  list('courses').forEach(c=>{ if(!c.start) return; const d=diffDays(t,c.start); const st=NT_STAGES.find(x=>d<=x.from&&d>=x.to); if(!st) return;
+    const key=c.id+'|'+st.k; const sts=studentsIn(c.id).filter(x=>x.status!=='환불').sort((a,b)=>a.name.localeCompare(b.name,'ko'));
+    out.push({c,st,d,key,sts,left:sts.filter(x=>!(x.sent||{})[key])}); });
+  return out.sort((a,b)=>a.c.start.localeCompare(b.c.start)||String(a.c.name).localeCompare(String(b.c.name),'ko')); }
+function ntDue(){ const L=ntDueItems(); S.ntOpen=S.ntOpen||{};
+  const body=L.length?L.map(it=>{ const {c,st,d,key,sts,left}=it; const open=!!S.ntOpen[key];
+    return `<div class="nt-card ${open?'open':''} ${left.length?'':'done'}">
+      <div class="nt-head" data-act="ntDueOpen" data-k="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}">
+        <span class="dbadge s">${d===0?'오늘':'D-'+d}</span>
+        <div class="grow"><div class="t1">${esc(c.name)} <span class="nt-st">${st.label}</span></div><div class="t2">${fmtMD(c.start)} 개강${c.time?' · '+esc(c.time):''}${roomLabel(c)?' · '+esc(roomLabel(c)):''}</div></div>
+        <div class="nt-cnt">${left.length?`개강안내 해야 될 학생 <b>${left.length}명</b>`:`<b class="ok">${sts.length}명 모두 보냈어요</b>`}${left.length&&left.length!==sts.length?`<small> / ${sts.length}명</small>`:''}</div>
+        <span class="nt-chev" aria-hidden="true">${ic('right')}</span>
+      </div>
+      ${open?`<div class="nt-body">${sts.length?`<div class="list">${sts.map(x=>{ const done=(x.sent||{})[key]; return `<div class="row"><div class="grow"><div class="t1">${esc(x.name)} <span class="chip ${STATUS_CHIP[x.status]||''}">${esc(x.status)}</span></div><div class="t2 num">${esc(x.phone||'연락처 없음')}${done?` · ${fmtMD(done)} 보냄`:''}</div></div>
+          ${x.phone?`<button class="btn sm ghost" data-act="copyPhone" data-v="${esc(x.phone)}">번호 복사</button>`:''}<label class="check"><input type="checkbox" class="ntDueSent" data-k="${esc(key)}" data-id="${x.id}" ${done?'checked':''}><span class="hide-m">보냄</span></label></div>`; }).join('')}</div>`
+          :`<div class="empty"><b>이 수업에 연결된 학생이 없어요</b>학생 정보에서 수강 과목을 연결하면 여기에 떠요.</div>`}
+        <div class="btns" style="margin-top:10px;justify-content:flex-end"><button class="btn sm" data-act="ntDueGo" data-id="${c.id}" data-st="${st.k}">${ic('send')}안내 문자 보기</button>${left.length?`<button class="btn sm" data-act="ntDueAll" data-k="${esc(key)}">모두 보냄으로 표시</button>`:''}</div></div>`:''}
+    </div>`; }).join('')
+    :`<div class="empty"><b>지금 안내할 개강이 없어요</b>개강 일주일 전과 하루 전이 되면 여기에 과정과 안내할 학생 수가 떠요.</div>`;
+  return `<section class="pane nt-due"><h2>개강안내 할 일 <small>개강 일주일 전 · 하루 전</small></h2>${body}</section>`; }
+document.addEventListener('change',e=>{ const el=e.target; if(!el.classList||!el.classList.contains('ntDueSent')) return; const x=D().students[el.dataset.id]; if(!x) return;
+  const sent={...(x.sent||{})}; if(el.checked) sent[el.dataset.k]=todayStr(); else delete sent[el.dataset.k]; store.put('students',{...x,sent}); render(); });
+document.addEventListener('keydown',e=>{ const el=e.target; if((e.key==='Enter'||e.key===' ')&&el.classList&&el.classList.contains('nt-head')){ e.preventDefault(); el.click(); } });
 function subjectGroups(){
   const t=todayStr(); const g={};
   list('courses').filter(c=>c.start).forEach(c=>{ const k=subjectOf(c); (g[k]=g[k]||[]).push(c); });
@@ -3606,7 +3647,7 @@ function vNotice(){
         <div class="btns" style="margin-top:12px;justify-content:flex-end"><button class="btn sm" data-act="sentAll">모두 보냄으로 표시</button></div>`
         :`<div class="empty"><b>이 수업에 연결된 학생이 없어요</b>학생을 추가하면 누구에게 보냈는지 체크할 수 있어요.</div>`}`;
   }
-  return `<div class="view">${vh('개강안내','과목 → 개강 월을 고르면 그 달 수업 정보로 안내 문자가 채워져요')}
+  return `<div class="view">${vh('개강안내','과목 → 개강 월을 고르면 그 달 수업 정보로 안내 문자가 채워져요')}${ntDue()}
    <div class="grid2 split"><section class="pane"><h2>과목 <small>${keys.length}개</small></h2>
      <div style="position:relative;margin-bottom:8px"><input id="ntQ" class="in" placeholder="과목 검색" value="${esc(S.ntQ||'')}" style="padding-left:38px"><span style="position:absolute;left:12px;top:11px;width:18px;height:18px;color:var(--faint)">${ic('search')}</span></div>
      <div class="list subjlist">${left}</div></section><section class="pane">${right}</section></div></div>`;
@@ -9874,6 +9915,9 @@ const ACT={
   copyCommon:()=>{ const c=D().courses[S.noticeCourse]; copyText(fillTpl(S.settings.tpl[S.ntTpl],c,null).replace('○○○님','수강생 여러분').replace(/○○○/g,'수강생')); },
   copyFor:el=>{ const c=D().courses[S.noticeCourse]; const s=D().students[el.dataset.id]; copyText(fillTpl(S.settings.tpl[S.ntTpl],c,s)); },
   copyPhone:el=>copyText(el.dataset.v),
+  ntDueOpen:el=>{ S.ntOpen=S.ntOpen||{}; const k=el.dataset.k; S.ntOpen[k]=!S.ntOpen[k]; render(); },
+  ntDueAll:el=>{ const k=el.dataset.k, cid=k.split('|')[0]; studentsIn(cid).filter(x=>x.status!=='환불').forEach(x=>{ if(!(x.sent||{})[k]) store.put('students',{...x,sent:{...(x.sent||{}),[k]:todayStr()}}); }); toast('모두 보냄으로 표시했어요',''); render(); },
+  ntDueGo:el=>{ const c=D().courses[el.dataset.id]; if(!c) return; S.ntSubj=subjectOf(c); S.ntMonth=ym(c.start); S.noticeCourse=c.id; if(el.dataset.st==='d1'){ S.ntTpl='s1'; S.ntTplPicked=true; } else S.ntTplPicked=false; render(); setTimeout(()=>{ const m=document.getElementById('ntMsg'); if(m) m.scrollIntoView({behavior:'smooth',block:'center'}); },60); },
   sentAll:()=>{ const k=`${S.noticeCourse}|${S.ntTpl}`; studentsIn(S.noticeCourse).forEach(s=>{ if(!(s.sent||{})[k]) store.put('students',{...s,sent:{...(s.sent||{}),[k]:todayStr()}}); }); toast('모두 보냄으로 표시했어요',''); render(); },
   theme:el=>{ S.settings.theme=el.dataset.k; store.saveSettings(); applyTheme(); render(); },
   zoomAdd:()=>{ const zs=[...(S.settings.zooms||[])]; const used=new Set(zs.map(z=>z.k)); const k=[...'ABCDEFGH'].find(x=>!used.has(x))||'?'; zs.push({k,id:'',pw:''}); S.settings.zooms=zs; store.saveSettings(); render(); },
