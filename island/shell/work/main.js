@@ -70,6 +70,10 @@ function makeIsland() {
   isl.webContents.on('did-fail-load', (_e, code, _d, url, main) => { if (main && !fellBack) { fellBack = true; isl.loadFile(path.join(__dirname, 'island.html')); } });
   isl.loadURL(URL_DESK + 'island/?shell=' + SHELL_VER + '&t=' + Math.floor(Date.now() / 6e5));
   isl.once('ready-to-show', () => { place(); isl.showInactive(); });
+  /* 알약 화면이 멈추거나 꺼지면 다시 불러와요 (투명 창이라 꺼지면 '사라진' 것처럼 보여요) */
+  isl.webContents.on('render-process-gone', () => setTimeout(() => { if (isl && !isl.isDestroyed()) isl.webContents.reloadIgnoringCache(); }, 800));
+  isl.on('unresponsive', () => { if (isl && !isl.isDestroyed()) isl.webContents.reloadIgnoringCache(); });
+  isl.on('minimize', () => setTimeout(guard, 300));
   isl.webContents.on('did-finish-load', () => push());
   ['display-metrics-changed', 'display-added', 'display-removed'].forEach(ev => screen.on(ev, place));
 }
@@ -96,7 +100,7 @@ async function expand(where) {
   if (busy || !desk) return; if (desk.isVisible()) { desk.focus(); go(where); return; } busy = true;
   const d = deskRect(); desk.setBounds({ x: d.x, y: d.y, width: d.w, height: d.h }); go(where);
   await runMorph(pillRect(), d, 380);
-  desk.show(); desk.focus(); setTimeout(() => { morph.webContents.send('fade'); setTimeout(() => { morph.hide(); busy = false; }, 200); }, 60);
+  desk.show(); desk.focus(); setTimeout(() => { morph.webContents.send('fade'); setTimeout(() => { morph.hide(); busy = false; guard(); }, 200); }, 60);
   state.open = true; push();
 }
 /* KAIA DESK → 알약으로 접히기 */
@@ -104,7 +108,7 @@ async function collapse() {
   if (busy || !desk || !desk.isVisible()) return; busy = true;
   const b = desk.getBounds(); const from = { x: b.x, y: b.y, w: b.width, h: b.height, rad: 18 };
   morph.setBounds(disp().bounds); morph.showInactive(); desk.hide();
-  await runMorph(from, pillRect(), 340); morph.hide(); busy = false; state.open = false; push();
+  await runMorph(from, pillRect(), 340); morph.hide(); busy = false; state.open = false; push(); guard();
 }
 function go(where) { if (!where) return; desk.webContents.executeJavaScript(`try{ if(window.islandAct){ islandAct({k:'go',where:${JSON.stringify(where)}}); } else {  ${where === 'team-visit' ? "S.teamTab='visit';go('team')" : where === 'team-inflow' ? "S.teamTab='inflow';go('team')" : "go(" + JSON.stringify(where) + ")"} } }catch(e){}`).catch(() => {}); }
 
@@ -156,6 +160,10 @@ ipcMain.handle('act', async (_e, a) => {
 });
 ipcMain.on('hover', (_e, on) => { if (dragT) return; if (isl) isl.setIgnoreMouseEvents(!on, { forward: true }); if (!on && isl && isl.isFocused() && desk && !desk.isVisible()) isl.blur(); });
 
+/* 알약 지킴이: 윈도우가 맨 위 자리를 뺏거나(바탕화면 보기 · 다른 창 펼치기 등) 화면이 멈춰 빈 창이 되면 되살려요 */
+function guard() { if (!isl || isl.isDestroyed()) return; const want = !userHide && !(fsOn && !CFG.tuck); if (!want || dragT) return;
+  if (isl.isMinimized()) isl.restore(); if (!isl.isVisible()) isl.showInactive();
+  isl.setAlwaysOnTop(true, 'screen-saver'); isl.moveTop(); }
 function vis() { if (!isl) return; const want = !userHide && !(fsOn && !CFG.tuck); if (want) { if (!isl.isVisible()) isl.showInactive(); } else if (isl.isVisible()) isl.hide(); }
 function common() {
   SH.watchCursor(() => isl);
@@ -180,7 +188,8 @@ app.whenReady().then(() => {
   app.setAppUserModelId('kr.kaia.island');
   cfgLoad();
   makeDesk(); makeMorph(); makeIsland(); makeTray(); common();
-  setInterval(tick, 3000); setTimeout(tick, 2500);
+  setInterval(tick, 3000); setTimeout(tick, 2500); setInterval(guard, 2000);
+  desk.on('focus', () => setTimeout(guard, 150)); desk.on('show', () => setTimeout(guard, 150));
   setInterval(() => { if (isl && !isl.webContents.isLoading()) isl.webContents.reloadIgnoringCache(); }, 6 * 3600e3);
   /* 처음 실행이라 로그인이 안 돼 있으면 KAIA DESK를 펼쳐서 로그인하게 해요 */
   desk.webContents.once('did-finish-load', () => setTimeout(async () => { const s = await js(PROBE); if (!s || !s.team) expand(); }, 3000));
