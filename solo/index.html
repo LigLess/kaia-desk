@@ -6693,7 +6693,7 @@ function printHTML(inner){
   let pa=document.getElementById('printArea'); if(!pa){ pa=document.createElement('div'); pa.id='printArea'; document.body.appendChild(pa); }
   pa.innerHTML=`<style>${WS_CSS}</style>${inner}`; document.body.classList.add('printing');
   const done=()=>{ document.body.classList.remove('printing'); pa.innerHTML=''; };
-  addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },60);
+  addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ if(window.kaiaShell&&kaiaShell.pdf){ kaiaShell.pdf('KAIA 문서.pdf').finally(done); return; } try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },60);
 }
 function qzFileName(qz,name,suffix){ return `${name?name+'_':''}${QBANK[qz.sub].name.replace(/[^\w가-힣]+/g,'')}_${QLEVEL[qz.lv]}_${suffix}.doc`; }
 
@@ -7972,7 +7972,7 @@ Object.assign(WACT,{
       m=qtMeasure((await qtSheetFor(q,c,k)).html);   // 줄인 배율에서도 선이 선명하게
       h=`<div style="width:${Math.floor(m.W*k)}px"><div style="zoom:${k}">${m.html}</div></div>`; }catch(e){ console.warn(e); h=qtPaper(q,c); }
     pa.innerHTML=h; document.body.classList.add('printing','qt-printing'); const done=()=>{ document.body.classList.remove('printing','qt-printing'); pa.innerHTML=''; };
-    addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },80); },
+    addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ if(window.kaiaShell&&kaiaShell.pdf){ kaiaShell.pdf((q.name?q.name+' ':'')+'견적서.pdf').finally(done); return; } try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },80); },
   qtSave:()=>{ const q=qtDraft(); const c=qtCalc(q); if(!c.paid) return; if(!q.id) q.id=uid('q'); store.put('quotes',{...(D().quotes&&D().quotes[q.id]||{}),id:q.id,q:clone(q),at:Date.now()});
     if(q.sid&&D().students[q.sid]){ const s=wNorm(clone(D().students[q.sid])); const t=qtRecord(q,c); const ex=s.logs.find(l=>l.qid===q.id); if(ex){ ex.t=t; ex.d=q.date||todayStr(); } else s.logs.push({id:wid('l'),k:'memo',d:q.date||todayStr(),t,qid:q.id,at:Date.now()}); store.put('students',s); toast('저장했어요',`${s.name} 학생 기록에도 남겼어요.`); }
     else toast('저장했어요','저장한 견적 탭에서 다시 열 수 있어요.'); qtKeep(); },

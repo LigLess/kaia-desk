@@ -3,7 +3,7 @@
    - 알림이 오면 펼쳐지고, DB 유입 · 방문 예약은 알약에서 바로 "확인" · 연락처 복사
    - 알약을 누르면 알약이 그대로 커지면서 KAIA DESK가 펼쳐지고, 다시 누르면 알약으로 접혀요.
    KAIA DESK 웹앱을 안쪽 창으로 품고 있어서(로그인 한 번이면 기억) 앱 기능을 그대로 써요. */
-const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, shell, clipboard } = require('electron');
+const { app, BrowserWindow, screen, ipcMain, Tray, Menu, nativeImage, shell, clipboard, dialog } = require('electron');
 const path = require('path'), fs = require('fs');
 const URL_DESK = 'https://ligless.github.io/kaia-desk/';
 const SH = require('./shell'), ISL = global.ISL;
@@ -85,7 +85,7 @@ function makeMorph() {
 function makeDesk() {
   const d = deskRect();
   desk = new BrowserWindow({ x: d.x, y: d.y, width: d.w, height: d.h, frame: false, transparent: true, hasShadow: false, show: false, skipTaskbar: false, icon: path.join(__dirname, 'icon.png'),
-    title: 'KAIA DESK', backgroundColor: '#00000000', webPreferences: { backgroundThrottling: false } });
+    title: 'KAIA DESK', backgroundColor: '#00000000', webPreferences: { backgroundThrottling: false, preload: path.join(__dirname, 'deskpre.js') } });
   /* 펼친 창 모서리를 둥글게: 창은 투명하게 두고 화면 전체를 둥근 모양으로 잘라요 */
   desk.webContents.on('dom-ready', () => desk.webContents.insertCSS('html{background:linear-gradient(transparent,transparent)!important}body{min-height:100vh;clip-path:inset(0 round 18px)!important}'));
   desk.loadURL(URL_DESK);
@@ -164,6 +164,14 @@ ipcMain.on('hover', (_e, on) => { if (dragT) return; if (isl) isl.setIgnoreMouse
 function guard() { if (!isl || isl.isDestroyed()) return; const want = !userHide && !(fsOn && !CFG.tuck); if (!want || dragT) return;
   if (isl.isMinimized()) isl.restore(); if (!isl.isVisible()) isl.showInactive();
   isl.setAlwaysOnTop(true, 'screen-saver'); isl.moveTop(); }
+/* 인쇄 · PDF: 펼친 창의 인쇄 화면을 A4 PDF로 만들어, 저장할 곳을 묻고 저장한 뒤 바로 열어 줘요 (거기서 인쇄도 돼요) */
+ipcMain.handle('desk-pdf', async (e, name) => {
+  try { const wc = e.sender; const data = await wc.printToPDF({ pageSize: 'A4', printBackground: true, preferCSSPageSize: true });
+    const file = String(name).replace(/[\\/:*?"<>|]+/g, ' ').trim() || 'KAIA 문서.pdf';
+    const r = await dialog.showSaveDialog(desk && desk.isVisible() ? desk : undefined, { title: 'PDF로 저장', defaultPath: path.join(app.getPath('documents'), file), filters: [{ name: 'PDF', extensions: ['pdf'] }] });
+    if (r.canceled || !r.filePath) return { ok: false };
+    fs.writeFileSync(r.filePath, data); shell.openPath(r.filePath); return { ok: true, path: r.filePath };
+  } catch (err) { return { ok: false, err: String(err && err.message || err) }; } });
 function vis() { if (!isl) return; const want = !userHide && !(fsOn && !CFG.tuck); if (want) { if (!isl.isVisible()) isl.showInactive(); } else if (isl.isVisible()) isl.hide(); }
 function common() {
   SH.watchCursor(() => isl);
