@@ -6693,7 +6693,7 @@ function printHTML(inner){
   let pa=document.getElementById('printArea'); if(!pa){ pa=document.createElement('div'); pa.id='printArea'; document.body.appendChild(pa); }
   pa.innerHTML=`<style>${WS_CSS}</style>${inner}`; document.body.classList.add('printing');
   const done=()=>{ document.body.classList.remove('printing'); pa.innerHTML=''; };
-  addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ if(window.kaiaShell&&kaiaShell.pdf){ kaiaShell.pdf('KAIA 문서.pdf').finally(done); return; } try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },60);
+  addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },60);
 }
 function qzFileName(qz,name,suffix){ return `${name?name+'_':''}${QBANK[qz.sub].name.replace(/[^\w가-힣]+/g,'')}_${QLEVEL[qz.lv]}_${suffix}.doc`; }
 
@@ -7878,7 +7878,7 @@ function qtSumHTML(q,c){
       ${c.onList?`<div><span>온라인 수강료 (${esc(q.online)})</span><b>${qtWon(c.onReal)}</b></div>`:''}
     </div>
     ${c.warn.length?`<ul class="qt-warn">${c.warn.map(w=>`<li>${esc(w)}</li>`).join('')}</ul>`:''}
-    <div class="btns qt-acts"><button class="btn pri" data-act="qtXlsx" ${c.paid?'':'disabled'}>${ic('dl')}엑셀 받기</button><button class="btn" data-act="qtPrint" ${c.paid?'':'disabled'}>인쇄 · PDF</button><button class="btn" data-act="qtSave" ${c.paid?'':'disabled'}>저장</button><button class="btn" data-act="qtToMemo" ${c.paid?'':'disabled'}>요청메모</button>${typeof qsSendBtn==='function'&&c.paid?qsSendBtn('').replace('btn sm','btn'):''}</div>`;
+    <div class="btns qt-acts"><button class="btn pri" data-act="qtXlsx" ${c.paid?'':'disabled'}>${ic('dl')}엑셀 받기</button><button class="btn" data-act="qtPrint" ${c.paid?'':'disabled'}>인쇄</button><button class="btn" data-act="qtPrint" data-m="pdf" ${c.paid?'':'disabled'}>PDF</button><button class="btn" data-act="qtSave" ${c.paid?'':'disabled'}>저장</button><button class="btn" data-act="qtToMemo" ${c.paid?'':'disabled'}>요청메모</button>${typeof qsSendBtn==='function'&&c.paid?qsSendBtn('').replace('btn sm','btn'):''}</div>`;
 }
 /* 입력할 때마다 숫자 · 미리보기만 다시 그림 (입력칸은 그대로 → 커서가 튀지 않음) */
 function qtRefresh(){
@@ -7967,12 +7967,12 @@ Object.assign(WACT,{
   qtOnline:el=>{ const q=qtDraft(); q.online=el.dataset.k; if(!QT_ONLINE[q.online]) q.onCarve=false; qtKeep(); render(); },
   qtXlsx:async()=>{ const q=qtDraft(); const c=qtCalc(q); if(c.rows.filter(r=>r.n).length>15){ toast('과목은 15개까지 들어가요','원본 양식 칸이 15줄이에요.'); }
     try{ const b=await qtXlsxBlob(q,c); await saveFile(qtFile(q,'xlsx'),b); }catch(e){ console.warn(e); toast('엑셀을 만들지 못했어요','인터넷 연결을 확인하고 다시 눌러 주세요.'); } },
-  qtPrint:async()=>{ const q=qtDraft(); const c=qtCalc(q); let pa=document.getElementById('printArea'); if(!pa){ pa=document.createElement('div'); pa.id='printArea'; document.body.appendChild(pa); }
+  qtPrint:async(el)=>{ const asPdf=!!(el&&el.dataset&&el.dataset.m==='pdf'); const q=qtDraft(); const c=qtCalc(q); let pa=document.getElementById('printArea'); if(!pa){ pa=document.createElement('div'); pa.id='printArea'; document.body.appendChild(pa); }
     let h; try{ let m=qtMeasure((await qtSheetFor(q,c)).html); const k=Math.min(718/m.W,990/m.H);   /* 넓힌 표 전체를 A4 (위 20mm · 나머지 8mm 여백) 한 장에 맞춤 */
       m=qtMeasure((await qtSheetFor(q,c,k)).html);   // 줄인 배율에서도 선이 선명하게
       h=`<div style="width:${Math.floor(m.W*k)}px"><div style="zoom:${k}">${m.html}</div></div>`; }catch(e){ console.warn(e); h=qtPaper(q,c); }
     pa.innerHTML=h; document.body.classList.add('printing','qt-printing'); const done=()=>{ document.body.classList.remove('printing','qt-printing'); pa.innerHTML=''; };
-    addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ if(window.kaiaShell&&kaiaShell.pdf){ kaiaShell.pdf((q.name?q.name+' ':'')+'견적서.pdf').finally(done); return; } try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },80); },
+    addEventListener('afterprint',done,{once:true}); setTimeout(()=>{ if(asPdf&&window.kaiaShell&&kaiaShell.pdf){ kaiaShell.pdf((q.name?q.name+' ':'')+'견적서.pdf').finally(done); return; } if(asPdf) toast('PDF로 저장','인쇄 화면에서 프린터(대상)를 "PDF로 저장"으로 고르세요.'); try{ window.print(); }catch(e){} setTimeout(()=>{ if(document.body.classList.contains('printing')&&!matchMedia('print').matches) done(); },1500); },80); },
   qtSave:()=>{ const q=qtDraft(); const c=qtCalc(q); if(!c.paid) return; if(!q.id) q.id=uid('q'); store.put('quotes',{...(D().quotes&&D().quotes[q.id]||{}),id:q.id,q:clone(q),at:Date.now()});
     if(q.sid&&D().students[q.sid]){ const s=wNorm(clone(D().students[q.sid])); const t=qtRecord(q,c); const ex=s.logs.find(l=>l.qid===q.id); if(ex){ ex.t=t; ex.d=q.date||todayStr(); } else s.logs.push({id:wid('l'),k:'memo',d:q.date||todayStr(),t,qid:q.id,at:Date.now()}); store.put('students',s); toast('저장했어요',`${s.name} 학생 기록에도 남겼어요.`); }
     else toast('저장했어요','저장한 견적 탭에서 다시 열 수 있어요.'); qtKeep(); },
