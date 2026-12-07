@@ -8173,9 +8173,9 @@ function rmText(R){
   const cod=R.kind==='cod', codAmt=rmNum(R.codAmt)||0, bal=Math.max(0,k.final-codAmt);
   const cd=R.codDate?`${R.codDate.slice(2,4)}.${R.codDate.slice(5,7)}.${R.codDate.slice(8,10)}`:'(날짜)';
   const L=['*수납','',`학과 : ${R.dept||'(학과)'}`,'',`MCF 안내여부: ${R.mcf}`,'',`결제수단 : ${rmPayText(R)}`,'',`결제내용 : ${content}`,'',
-    cod?`납부금액 : ${rmWon(codAmt)}원(COD)`:`납부금액 : ${rmWon(k.final)}원`,'',
+    cod?`납부금액 : ${rmWon(codAmt)}원`:`납부금액 : ${rmWon(k.final)}원`,'',
     cod?`잔액: ${rmWon(bal)}원`:'잔액: -','',
-    cod?`납부일정: ${cd} 잔액 ${rmWon(bal)}원 납부 예정`:'납부일정: -','',
+    cod?`납부일정: ${cd} ${R.codTime||'12:00'}`:'납부일정: -','',
     `현금영수증 : ${rmRcptText(R)}`,'---------------------------------','* 할인','',`원 수강료 : ${rmWon(R.orig)}원`,'',`할인율 : ${rmRate(R,k)}`];
   const tail=[]; if(k.supText) tail.push(`> 과목지원 = ${k.supText}`);
   if(k.pi>=0&&k.amt>0) tail.push(`> 과목할인 = ${rmFull(k.al[k.pi].n)}에서 ${rmWon(k.amt)}원 할인${R.notice?'(수강생안내완료)':''}`);
@@ -8215,7 +8215,7 @@ function rmView(){
          <input class="in num rm-big" data-rm="paid" inputmode="numeric" value="${esc(R.paid)}" placeholder="예: 446,000">${quotedBtn?`<div class="rm-chips" style="margin-top:6px">${quotedBtn}</div>`:''}
          ${cod?'<small class="rm-hint" style="margin:4px 0 0">예: 원 수강료 1,000,000원을 수변 40% 해서 600,000원이면 600,000을 넣어요. 할인율 · 과목할인은 이 금액으로 계산돼서 일반 수납과 똑같이 나와요.</small>':''}</label>
        ${cod?`<div class="field"><span>오늘 받은 COD 금액</span>${rmChips('codAmt',[[10000,'10,000원'],[50000,'50,000원']],R.codAmt)}<input class="in num" data-rm="codAmt" inputmode="numeric" value="${esc(rmWon(R.codAmt))}" style="margin-top:6px"></div>
-       <div class="field"><span>잔액 납부 예정일</span><input class="in" type="date" data-rm="codDate" value="${esc(R.codDate)}">${rmChips('codDate',[[addDays(t,7),'1주 뒤'],[addDays(t,14),'2주 뒤'],...(firstS&&firstS>t?[[firstS,'개강일']]:[])],R.codDate)}</div>
+       <div class="field"><span>잔액 납부 예정일 · 시간 <small class="rm-hint" style="display:inline;margin:0">언제 몇 시까지 내기로 했는지</small></span><div style="display:flex;gap:6px"><input class="in" type="date" data-rm="codDate" value="${esc(R.codDate)}" style="flex:1"><input class="in" type="time" data-rm="codTime" value="${esc(R.codTime||'12:00')}" style="width:120px"></div>${rmChips('codDate',[[addDays(t,1),'내일'],[addDays(t,7),'1주 뒤'],[addDays(t,14),'2주 뒤'],...(firstS&&firstS>t?[[firstS,'개강일']]:[])],R.codDate)}${rmChips('codTime',[['12:00','12시'],['15:00','15시'],['18:00','18시']],R.codTime||'12:00')}</div>
        <div class="field full rm-bal">할인 후 총 수강료 <b>${qtWon(k.final)}원</b> = 오늘 COD <b>${qtWon(rmNum(R.codAmt)||0)}원</b> + 잔액 <b>${qtWon(Math.max(0,k.final-(rmNum(R.codAmt)||0)))}원</b></div>`:''}
        <div class="field full"><span>결제수단</span>${rmChips('pay',RM_PAYS.map(p=>[p,p]),R.pay)}</div>
        ${R.pay==='계좌이체'?`<label class="field full"><span>입금자명 <small class="rm-hint" style="display:inline;margin:0">통장에 찍힌 이름 그대로 · 비우면 학생 이름</small> <b class="rm-hand">입력</b></span>
