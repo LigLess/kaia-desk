@@ -2318,6 +2318,17 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .nt-due .nt-card.done{opacity:.75}
 .nt-due .nt-body{border-top:1px solid var(--line);padding:6px 14px 12px}
 @media (max-width:640px){.nt-due .nt-head{flex-wrap:wrap}.nt-due .nt-cnt{width:100%;padding-left:2px}}
+
+.dn-due{margin-top:16px;padding-top:14px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:12px}
+.dn-dh{font-size:12.5px;color:var(--muted)}
+.dn-dt{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.dn-dt b{font-weight:600}
+.dn-dt small{color:var(--muted)}
+.dn-st{font-size:12px;font-weight:600;color:var(--warn)}
+.dn-ppl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.dn-p{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer}
+.dn-p input{margin:0}
+.dn-p.done{color:var(--muted);text-decoration:line-through}
 </style>
 </head>
 <body><script>
@@ -3612,6 +3623,11 @@ function ntDueItems(){ const t=todayStr(); const out=[];
     const key=c.id+'|'+st.k; const sts=studentsIn(c.id).filter(x=>x.status!=='환불').sort((a,b)=>a.name.localeCompare(b.name,'ko'));
     out.push({c,st,d,key,sts,left:sts.filter(x=>!(x.sent||{})[key])}); });
   return out.sort((a,b)=>a.c.start.localeCompare(b.c.start)||String(a.c.name).localeCompare(String(b.c.name),'ko')); }
+/* 홈 '다음 개강' 카드: 개강 일주일 전 · 하루 전에 안내해야 할 학생 이름을 바로 보여 줘요 (체크하면 보냄 처리) */
+function dnDue(){ const L=ntDueItems(); if(!L.length) return '';
+  return `<div class="dn-due"><div class="dn-dh">개강안내 해야 될 학생</div>${L.map(({c,st,d,key,sts,left})=>`<div class="dn-di">
+    <div class="dn-dt"><span class="dn-st">${st.k==='w7'?'일주일 전':'하루 전'} · ${d===0?'오늘 개강':'D-'+d}</span><b>${esc(c.name)}</b><small>${sts.length?(left.length?`${left.length}명 남음`:'모두 보냄'):'연결된 학생 없음'}</small></div>
+    ${sts.length?`<div class="dn-ppl">${sts.map(x=>{ const done=(x.sent||{})[key]; return `<label class="dn-p ${done?'done':''}" title="${esc(x.phone||'')}"><input type="checkbox" class="ntDueSent" data-k="${esc(key)}" data-id="${x.id}" ${done?'checked':''}>${esc(x.name)}</label>`; }).join('')}</div>`:''}</div>`).join('')}</div>`; }
 function ntDue(){ const L=ntDueItems(); S.ntOpen=S.ntOpen||{};
   const body=L.length?L.map(it=>{ const {c,st,d,key,sts,left}=it; const open=!!S.ntOpen[key];
     return `<div class="nt-card ${open?'open':''} ${left.length?'':'done'}">
@@ -8766,7 +8782,7 @@ function vHomeDash(){
       </section>
       <div class="dh-side">
         <section class="pane dh-next"><h2>다음 개강</h2>${up?`<div class="dn-d num">D-${diffDays(t,up.start)}</div><div class="dn-n">${esc(subjectOf(up))}</div><div class="dn-s">${fmtMD(up.start)} · ${esc(daysLabel(up.days,up.daysB))} ${esc(up.time||'')} · 학생 ${studentsIn(up.id).length}명</div>
-          <div class="btns"><button class="btn sm pri" data-act="toNotice" data-id="${up.id}">${ic('send')}개강안내</button><button class="btn sm" data-act="openCourse" data-id="${up.id}">과정 정보</button></div>`:'<div class="empty" style="padding:18px 0">예정된 개강이 없어요</div>'}</section>
+          <div class="btns"><button class="btn sm pri" data-act="toNotice" data-id="${up.id}">${ic('send')}개강안내</button><button class="btn sm" data-act="openCourse" data-id="${up.id}">과정 정보</button></div>`:'<div class="empty" style="padding:18px 0">예정된 개강이 없어요</div>'}${dnDue()}</section>
         <section class="pane dh-alerts"><h2>알림 <small>${un.length}건</small><button class="btn sm ghost r" data-go="alarms">전체</button></h2>
           ${act.length?`<div class="dh-al">${act.slice(0,5).map(a=>`<div class="dh-a ${a.type==='end'?'e':''} ${a.ack?'ack':''}" data-act="toNotice" data-id="${a.c.id}" data-key="${a.key}"><b>${a.type==='start'?'개강':'종강'} D-${diffDays(t,a.date)}</b><span>${esc(a.c.name)}</span><small>${fmtMD(a.date)} · ${esc(a.c.time||'')}</small></div>`).join('')}</div>`:'<div class="empty" style="padding:14px 0">새 알림이 없어요</div>'}</section>
       </div>
