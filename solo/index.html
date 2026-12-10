@@ -2329,6 +2329,24 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .dn-p{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px 0 8px;border:1px solid var(--line);border-radius:999px;font-size:13px;cursor:pointer}
 .dn-p input{margin:0}
 .dn-p.done{color:var(--muted);text-decoration:line-through}
+
+.mm{display:grid;grid-template-columns:320px 1fr;gap:16px;min-height:calc(100vh - 220px)}
+.mm-side{display:flex;flex-direction:column;gap:10px;min-height:0}
+.mm-list{display:flex;flex-direction:column;gap:4px;overflow:auto;max-height:calc(100vh - 300px)}
+.mm-it{display:grid;grid-template-columns:1fr auto;gap:2px 8px;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid transparent;background:none;color:inherit;font:inherit;cursor:pointer}
+.mm-it:hover{background:var(--surface-2)}
+.mm-it.on{background:var(--surface-2);border-color:var(--line)}
+.mm-t{font-weight:600;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mm-p{grid-column:1;font-size:12.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mm-it small{grid-column:2;grid-row:1;font-size:11.5px;color:var(--faint)}
+.mm-pin{font-style:normal;font-size:11px;font-weight:600;color:var(--warn);margin-right:6px}
+.mm-ed{display:flex;flex-direction:column;gap:10px;min-height:0}
+.mm-bar{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mm-at{flex:1;font-size:12px;color:var(--faint)}
+.mm-bar [data-act=memoBack]{display:none}
+@media (max-width:720px){.mm-bar [data-act=memoBack]{display:inline-flex}}
+.mm-text{flex:1;width:100%;min-height:52vh;resize:none;border:0;outline:none;background:transparent;color:inherit;font:inherit;font-size:15px;line-height:1.7;padding:4px 2px}
+@media (max-width:720px){.mm{grid-template-columns:1fr;min-height:0}.mm.has .mm-side{display:none}.mm:not(.has) .mm-ed{display:none}.mm-list{max-height:none}}
 </style>
 </head>
 <body><script>
@@ -2990,10 +3008,10 @@ const DEFAULT_SNIPPETS=[
 {title:'수업 결석 연락 받았을 때',text:'연락 주셔서 감사합니다. 결석 처리해 둘게요.\n빠진 수업 내용은 강사님께 자료 요청해 두고, 다음 수업 전에 따로 공유드리겠습니다.'}];
 
 /* ---------- state ---------- */
-const S={real:{courses:{},students:{},tasks:{},snippets:{},quotes:{}},ex:null,settings:clone(DEFAULT_SETTINGS),settingsExists:false,demo:false,mode:'loading',
+const S={real:{courses:{},students:{},tasks:{},snippets:{},quotes:{},notes:{}},ex:null,settings:clone(DEFAULT_SETTINGS),settingsExists:false,demo:false,mode:'loading',
   view:'home',calMonth:null,calSel:null,calFilter:'all',stuQ:'',stuStatus:'all',stuCourse:'all',noticeCourse:null,noticeStage:null,progFilter:'run',taskFilter:'open',locked:false,pinBuf:'',collapsed:lsGet('ks.mini')==='1'};
 const D=()=>S.demo?S.ex:S.real;
-const COLS=['courses','students','tasks','snippets','quotes'];
+const COLS=['courses','students','tasks','snippets','quotes','notes'];
 /* 지점: 과정(시간표)마다 지점이 있어요. 지점이 비어 있으면 우리 지점(AI부산).
    다른 지점 시간표는 시간표 화면에서 보고 찾기만 하고, 알림 · 개강안내 · 견적서 · 학생 연결은 우리 지점 과정만 써요 */
 const BRANCHES=['AI부산','AI강남','AI신촌','AI인천','AI대구','AI대전','AI노원'];
@@ -3202,7 +3220,7 @@ function startReal(silent){
 
 /* ---------- demo ---------- */
 function makeDemo(){
-  const t=todayStr(); const ex={courses:{},students:{},tasks:{},snippets:{},quotes:{}};
+  const t=todayStr(); const ex={courses:{},students:{},tasks:{},snippets:{},quotes:{},notes:{}};
   const mk=(o)=>{const id=uid('c');ex.courses[id]={id,skipHol:true,prog:{},skips:[],extras:[],...o};return id};
   const a=mk({name:'정보처리기사 실기 평일반',kind:'평일',days:[1,2,3,4,5],time:'19:30–22:00',start:addDays(t,7),total:20,teacher:'김정훈',room:'301호'});
   a&&(ex.courses[a].end=sessionsOf(ex.courses[a]).slice(-1)[0]);
@@ -3363,8 +3381,8 @@ function permHint(){
 const NAV=[
  {v:'home',t:'홈',i:'home'},{v:'timetable',t:'시간표',i:'cal'},{v:'notice',t:'개강안내',i:'mail'},{v:'students',t:'학생',i:'users'},{v:'alarms',t:'알림',i:'bell',badge:true},
  {sep:1},
- {v:'tasks',t:'업무',i:'task',sec:1},{v:'quote',t:'견적서',i:'receipt',sec:1},{v:'biz',t:'업무 매뉴얼',i:'flag',sec:1},{v:'snippets',t:'문구함',i:'quote',sec:1},{v:'guide',t:'가이드',i:'book',sec:1},{v:'settings',t:'설정',i:'gear',sec:1}];
-const TITLES={home:'홈',timetable:'시간표',notice:'개강안내',students:'학생',alarms:'알림',team:'팀',tasks:'업무',quote:'견적서',snippets:'문구함',biz:'사업부 업무 가이드',guide:'사용 가이드',settings:'설정'};
+ {v:'tasks',t:'업무',i:'task',sec:1},{v:'memo',t:'메모',i:'edit',sec:1},{v:'quote',t:'견적서',i:'receipt',sec:1},{v:'biz',t:'업무 매뉴얼',i:'flag',sec:1},{v:'snippets',t:'문구함',i:'quote',sec:1},{v:'guide',t:'가이드',i:'book',sec:1},{v:'settings',t:'설정',i:'gear',sec:1}];
+const TITLES={memo:'메모',home:'홈',timetable:'시간표',notice:'개강안내',students:'학생',alarms:'알림',team:'팀',tasks:'업무',quote:'견적서',snippets:'문구함',biz:'사업부 업무 가이드',guide:'사용 가이드',settings:'설정'};
 const DOCK=[['home','홈','home'],['timetable','시간표','cal'],['notice','안내','mail'],['students','학생','users'],['quote','견적','receipt'],['tasks','업무','task']];
 let navBound=false;
 /* 메뉴가 오른쪽 버튼과 겹치지 않게: 넘치면 보조 메뉴 글자 → 전체 글자 순서로 숨김 */
@@ -3439,7 +3457,7 @@ function render(){
   }
   document.body.classList.toggle('gate',!!S.gate);
   renderSide();
-  const V={home:vHome,timetable:vTimetable,notice:vNotice,students:vStudents,alarms:vAlarms,team:vTeam,progress:vHome,tasks:vTasks,quote:vQuote,hw:(typeof vHw==='function'?vHw:vHome),snippets:vSnippets,biz:vBiz,guide:vGuide,settings:vSettings}[S.view]||vHome;
+  const V={home:vHome,timetable:vTimetable,notice:vNotice,students:vStudents,alarms:vAlarms,team:vTeam,progress:vHome,tasks:vTasks,memo:vMemo,quote:vQuote,hw:(typeof vHw==='function'?vHw:vHome),snippets:vSnippets,biz:vBiz,guide:vGuide,settings:vSettings}[S.view]||vHome;
   if(S.view==='guide'&&!S.gate&&$('#view').dataset.v==='guide'&&$('#guideFrame')){ afterRender(); return; }   // 가이드는 다시 그리지 않음 (보던 위치 유지)
   const html=S.gate?vLogin():(S.demo?demoBanner():'')+V();
   const view=$('#view'); const same=view.dataset.v===S.view; view.dataset.v=S.view; const quiet=same&&!S._anim; S._quiet=false; S._anim=false; /* 같은 화면 안에서 다시 그릴 때(검색 · 탭 · 동기화)는 움직임 없이 — 화면을 바꿀 때만 한 번 */ view.classList.toggle('quiet',quiet); S._q=quiet;
@@ -3790,6 +3808,32 @@ function vTasks(){
     :(open.length?sec('지난 일',g.over)+sec('오늘',g.today)+sec('예정',g.later)+sec('날짜 없음',g.none):'<div class="empty"><b>할 일이 없어요</b>위에서 추가해 보세요.</div>')}
   </section></div>`;
 }
+/* ===== 개인 메모장: 나만 보는 메모 (팀원 · 팀장에게 안 보여요) · 내 계정으로 PC · 휴대폰에 같이 저장 ===== */
+function memoTitle(n){ const t=String(n.text||'').split('\n').find(x=>x.trim())||''; return t.trim().slice(0,40)||'새 메모'; }
+function memoPrev(n){ const L=String(n.text||'').split('\n').filter(x=>x.trim()); return (L.slice(1).join(' ')||'').slice(0,60); }
+function memoWhen(ts){ if(!ts) return ''; const d=new Date(ts), t=todayStr(), ds=`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`; return ds===t?`${pad(d.getHours())}:${pad(d.getMinutes())}`:fmtMD(ds); }
+function memoList(){ const q=(S.memoQ||'').trim().toLowerCase(); return list('notes').filter(n=>!q||String(n.text||'').toLowerCase().includes(q)).sort((a,b)=>(!!b.pin-!!a.pin)||((b.at||0)-(a.at||0))); }
+function memoItem(n){ return `<button class="mm-it ${S.memoId===n.id?'on':''}" data-act="memoOpen" data-id="${n.id}"><span class="mm-t">${n.pin?`<i class="mm-pin">고정</i>`:''}${esc(memoTitle(n))}</span><span class="mm-p">${esc(memoPrev(n))||'&nbsp;'}</span><small>${memoWhen(n.at)}</small></button>`; }
+function vMemo(){ const L=memoList(); if(S.memoId&&!D().notes?.[S.memoId]) S.memoId=null; if(!S.memoId&&L[0]&&innerWidth>720) S.memoId=L[0].id;
+  const n=S.memoId&&(D().notes||{})[S.memoId];
+  return `<div class="view">${vh('메모','나만 보는 메모예요 · 팀원에게 보이지 않아요',`<button class="btn pri" data-act="memoNew">${ic('plus')}새 메모</button>`)}
+  <div class="mm ${n?'has':''}">
+    <section class="pane mm-side"><input class="in" id="memoQ" placeholder="메모 검색" value="${esc(S.memoQ||'')}" autocomplete="off">
+      <div class="mm-list" id="memoList">${L.length?L.map(memoItem).join(''):`<div class="empty"><b>${S.memoQ?'찾는 메모가 없어요':'아직 메모가 없어요'}</b>${S.memoQ?'':'"새 메모"로 시작해 보세요.'}</div>`}</div></section>
+    <section class="pane mm-ed">${n?`<div class="mm-bar"><button class="btn sm ghost m-only" data-act="memoBack">${ic('left')}목록</button><span class="mm-at" id="memoAt">${n.at?memoWhen(n.at)+' 저장':''}</span>
+        <button class="btn sm ${n.pin?'pri':''}" data-act="memoPin">${n.pin?'고정됨':'맨 위 고정'}</button><button class="btn sm" data-act="memoCopy">${ic('copy')}복사</button><button class="btn sm ghost" data-act="memoDel" aria-label="메모 지우기">${ic('trash')}</button></div>
+      <textarea id="memoText" class="mm-text" placeholder="첫 줄이 제목이 돼요" spellcheck="false">${esc(n.text||'')}</textarea>`
+      :`<div class="empty" style="margin:auto"><b>메모를 고르거나 새로 만드세요</b>적는 대로 저절로 저장돼요.</div>`}</section>
+  </div></div>`; }
+let _memoT=null;
+function memoSave(){ const el=document.getElementById('memoText'); const id=S.memoId; if(!el||!id) return; const n=(D().notes||{})[id]; if(!n) return;
+  if(n.text===el.value) return; const nn={...n,text:el.value,at:Date.now()}; store.put('notes',nn);
+  const at=document.getElementById('memoAt'); if(at) at.textContent=memoWhen(nn.at)+' 저장';
+  const it=document.querySelector(`.mm-it[data-id="${id}"]`); if(it) it.outerHTML=memoItem(nn); }
+document.addEventListener('input',e=>{ const el=e.target;
+  if(el.id==='memoText'){ clearTimeout(_memoT); _memoT=setTimeout(memoSave,400); return; }
+  if(el.id==='memoQ'){ S.memoQ=el.value; const box=document.getElementById('memoList'); if(box){ const L=memoList(); box.innerHTML=L.length?L.map(memoItem).join(''):'<div class="empty"><b>찾는 메모가 없어요</b></div>'; } } });
+document.addEventListener('focusout',e=>{ if(e.target&&e.target.id==='memoText'){ clearTimeout(_memoT); memoSave(); } });
 function vSnippets(){
   const sn=list('snippets').sort((a,b)=>(a.at||0)-(b.at||0));
   return `<div class="view">${vh('문구함','자주 보내는 안내 문구를 저장해 두고 한 번에 복사해요',`<button class="btn pri" data-act="newSnip">${ic('plus')}문구 추가</button>`)}
@@ -9959,6 +10003,12 @@ const ACT={
   copyCommon:()=>{ const c=D().courses[S.noticeCourse]; copyText(fillTpl(S.settings.tpl[S.ntTpl],c,null).replace('○○○님','수강생 여러분').replace(/○○○/g,'수강생')); },
   copyFor:el=>{ const c=D().courses[S.noticeCourse]; const s=D().students[el.dataset.id]; copyText(fillTpl(S.settings.tpl[S.ntTpl],c,s)); },
   copyPhone:el=>copyText(el.dataset.v),
+  memoNew:()=>{ memoSave(); const id=uid('n'); store.put('notes',{id,text:'',at:Date.now(),created:Date.now()}); S.memoId=id; S.memoQ=''; render(); setTimeout(()=>{ const t=document.getElementById('memoText'); if(t) t.focus(); },30); },
+  memoOpen:el=>{ memoSave(); S.memoId=el.dataset.id; render(); },
+  memoBack:()=>{ memoSave(); S.memoId=null; S._memoBack=true; render(); },
+  memoPin:()=>{ memoSave(); const n=(D().notes||{})[S.memoId]; if(!n) return; store.put('notes',{...n,pin:!n.pin}); render(); },
+  memoCopy:()=>{ memoSave(); const n=(D().notes||{})[S.memoId]; if(n) copyText(n.text||''); },
+  memoDel:async()=>{ const n=(D().notes||{})[S.memoId]; if(!n) return; if(String(n.text||'').trim()&&!(await confirmBox('이 메모를 지울까요?',`"${memoTitle(n)}" 메모를 지워요. 되돌릴 수 없어요.`,'지우기',true))) return; store.del('notes',n.id); S.memoId=null; render(); },
   ntDueOpen:el=>{ S.ntOpen=S.ntOpen||{}; const k=el.dataset.k; S.ntOpen[k]=!S.ntOpen[k]; render(); },
   ntDueAll:el=>{ const k=el.dataset.k, cid=k.split('|')[0]; studentsIn(cid).filter(x=>x.status!=='환불').forEach(x=>{ if(!(x.sent||{})[k]) store.put('students',{...x,sent:{...(x.sent||{}),[k]:todayStr()}}); }); toast('모두 보냄으로 표시했어요',''); render(); },
   ntDueGo:el=>{ const c=D().courses[el.dataset.id]; if(!c) return; S.ntSubj=subjectOf(c); S.ntMonth=ym(c.start); S.noticeCourse=c.id; if(el.dataset.st==='d1'){ S.ntTpl='s1'; S.ntTplPicked=true; } else S.ntTplPicked=false; render(); setTimeout(()=>{ const m=document.getElementById('ntMsg'); if(m) m.scrollIntoView({behavior:'smooth',block:'center'}); },60); },
@@ -10156,6 +10206,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-solo-261209-1340';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-solo-261210-1930';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
