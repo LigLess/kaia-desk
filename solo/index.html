@@ -2347,6 +2347,10 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 @media (max-width:720px){.mm-bar [data-act=memoBack]{display:inline-flex}}
 .mm-text{flex:1;width:100%;min-height:52vh;resize:none;border:0;outline:none;background:transparent;color:inherit;font:inherit;font-size:15px;line-height:1.7;padding:4px 2px}
 @media (max-width:720px){.mm{grid-template-columns:1fr;min-height:0}.mm.has .mm-side{display:none}.mm:not(.has) .mm-ed{display:none}.mm-list{max-height:none}}
+
+.sc-hint{font-size:13px;color:var(--muted);margin:0 0 12px}
+.sc-prev{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
+.sc-prev img{display:block;width:100%;height:auto}
 </style>
 </head>
 <body><script>
@@ -4004,7 +4008,7 @@ function drawStudent(){
     ${stuLinkRows(s)}${stuPrevRows(s)}
     <label class="field full"><span>메모</span><textarea id="sfMemo" class="in" rows="5">${esc(s.memo||'')}</textarea></label>
     <div class="field full wk-hint">상담 · 통화 · 진단 기록과 콜백은 <b>기록</b> 탭, 과제 제작 · 제출 · 채점은 왼쪽 메뉴 <b>과제</b> 화면, 자소서 · 면접 첨삭은 <b>첨삭</b> 탭에서 관리해요.</div>
-  </div></div>`}<footer>${s.id?`<button class="btn danger" data-act="delStudent" style="margin-right:auto">${ic('trash')}삭제</button>`:''}<button class="btn" data-act="vsOpen" data-id="${s.id||''}">${ic('send')}상담 예약 안내</button><button class="btn ghost" data-act="close">취소</button><button class="btn pri" data-act="saveStudent">${s.id?'저장':'추가'}</button></footer>`;
+  </div></div>`}<footer>${s.id?`<button class="btn danger" data-act="delStudent" style="margin-right:auto">${ic('trash')}삭제</button>`:''}<button class="btn" data-act="vsOpen" data-id="${s.id||''}">${ic('send')}상담 예약 안내</button><button class="btn" data-act="stuCal">${ic('cal')}일정 달력</button><button class="btn ghost" data-act="close">취소</button><button class="btn pri" data-act="saveStudent">${s.id?'저장':'추가'}</button></footer>`;
   if(modalEl&&modalEl._kind==='student'){ modalEl.querySelector('.sheet').innerHTML=html; } else { openModal(html); modalEl._kind='student'; }
 }
 function readStudentForm(){ const s=SM; if(!$('#sfName')) return s; s.name=$('#sfName').value.trim(); s.phone=$('#sfPhone').value.trim(); s.status=$('#sfStatus').value; s.goal=$('#sfGoal').value.trim(); s.memo=$('#sfMemo').value; s.type=$('#sfType').value.trim(); s.funding=$('#sfFunding').value.trim();
@@ -4014,6 +4018,62 @@ function readStudentForm(){ const s=SM; if(!$('#sfName')) return s; s.name=$('#s
 /* ===== 학생이 듣는 수업의 날짜 고치기 =====
    과목 체크는 이름으로만 묶여 있어서, 인트라넷에서 여러 과목을 넣으면 다른 달 반에 연결될 때가 있어요.
    과목마다 '어느 반(개강~종강)'인지 고르고, 시간표에 없는 날짜면 이력으로 옮겨 날짜를 직접 적어요 */
+/* ===== 학생 일정 달력 이미지: 학부모님께 보내는 수업 일정표(PNG) =====
+   학생이 듣는 반(시간표 과정)과 '시간표에 없는 수강 이력'의 날짜로 월별 달력을 그려요. 기간은 연하게, 시작 · 종료일은 진하게 */
+const SC_COL=[['#1f3a68','#e6ecf6'],['#16766d','#e2f2ef'],['#b4532a','#f8e9e1'],['#6b3fa0','#efe8f7'],['#8a6d1f','#f6f0dc'],['#2a6f97','#e3f0f7']];
+function stuCalItems(s){ const t=todayStr(); const all=[];
+  (s.courses||[]).map(id=>D().courses[id]).filter(c=>c&&c.start).forEach(c=>all.push({n:String(c.name||'').replace(/\/(주|평)$/,''),s:c.start,e:courseEnd(c)||c.start}));
+  (s.prevCourses||[]).map(p=>typeof p==='string'?{name:p}:p).filter(p=>p.start).forEach(p=>all.push({n:p.name||'수업',s:p.start,e:p.end||p.start}));
+  all.sort((a,b)=>a.s.localeCompare(b.s)); const up=all.filter(x=>x.e>=addDays(t,-7)); return (up.length?up:all).slice(0,8); }
+function stuCalDraw(s,items){ const S2=2, W=1600, P=56, F='Pretendard, "Noto Sans KR", "Malgun Gothic", sans-serif';
+  const months=[]; { let y=+items[0].s.slice(0,4), m=+items[0].s.slice(5,7); const ey=+items.reduce((a,x)=>x.e>a?x.e:a,'').slice(0,4), em=+items.reduce((a,x)=>x.e>a?x.e:a,'').slice(5,7);
+    while((y<ey||(y===ey&&m<=em))&&months.length<12){ months.push([y,m]); m++; if(m>12){ m=1; y++; } } }
+  const col=items.map((x,i)=>SC_COL[i%SC_COL.length]);
+  const legRows=Math.ceil(items.length/3), legH=legRows*80+(legRows-1)*16;
+  const colW=(W-2*P-32)/2, cellW=(colW-44)/7, cellH=62;
+  const mH=months.map(([y,m])=>{ const first=new Date(y,m-1,1).getDay(), last=new Date(y,m,0).getDate(); return 22+30+14+22+Math.ceil((first+last)/7)*(cellH+4)+18; });
+  const rowsH=[]; for(let i=0;i<months.length;i+=2) rowsH.push(Math.max(mH[i],mH[i+1]||0));
+  const top=P+110, legY=top+26, gridY=legY+legH+30, gridH=rowsH.reduce((a,b)=>a+b,0)+(rowsH.length-1)*28, noteY=gridY+gridH+30, H=noteY+96+48;
+  const cv=document.createElement('canvas'); cv.width=W*S2; cv.height=H*S2; const g=cv.getContext('2d'); g.scale(S2,S2);
+  const rr=(x,y,w,h,r)=>{ g.beginPath(); g.roundRect?g.roundRect(x,y,w,h,r):g.rect(x,y,w,h); };
+  g.fillStyle='#fff'; g.fillRect(0,0,W,H); g.textBaseline='alphabetic';
+  const txt=(t,x,y,size,weight,color,align)=>{ g.font=`${weight} ${size}px ${F}`; g.fillStyle=color; g.textAlign=align||'left'; g.fillText(t,x,y); return g.measureText(t).width; };
+  txt('CLASS SCHEDULE',P,P+15,15,500,'#7a8089');
+  const nw=txt(`${s.name||'학생'} 학생 `,P,P+70,46,800,'#17191c'); txt('수업 일정표',P+nw,P+70,46,300,'#7a8089');
+  const m0=months[0], m1=months[months.length-1];
+  txt(m0[0]===m1[0]?`${m0[0]}년 ${m0[1]}월 – ${m1[1]}월`:`${m0[0]}.${m0[1]} – ${m1[0]}.${m1[1]}`,W-P,P+48,20,500,'#4a4f57','right');
+  const mentor=S.settings.mentor||(S.settings.name?S.settings.name+' 멘토':''); if(mentor) txt(`담당 ${mentor}`,W-P,P+76,16,500,'#7a8089','right');
+  g.fillStyle='#17191c'; g.fillRect(P,top,W-2*P,2);
+  const dd=d=>`${d.slice(5,7)}.${d.slice(8,10)} (${DOW[new Date(d+'T00:00').getDay()]})`;
+  const lw=(W-2*P-32)/3; items.forEach((x,i)=>{ const cx=P+(i%3)*(lw+16), cy=legY+Math.floor(i/3)*96; rr(cx,cy,lw,80,12); g.strokeStyle='#e4e6ea'; g.lineWidth=1; g.stroke();
+    rr(cx+22,cy+18,6,44,3); g.fillStyle=col[i][0]; g.fill(); let nm=x.n; g.font=`700 22px ${F}`; while(g.measureText(nm).width>lw-70&&nm.length>2) nm=nm.slice(0,-1); if(nm!==x.n) nm=nm.slice(0,-1)+'…';
+    txt(nm,cx+44,cy+38,22,700,'#17191c'); txt(`${dd(x.s)} ~ ${dd(x.e)}`,cx+44,cy+64,17,400,'#4a4f57'); });
+  let yy=gridY; months.forEach(([y,m],i)=>{ const bx=P+(i%2)*(colW+32); if(i%2===0&&i) yy+=rowsH[i/2-1]+28; const by=yy;
+    rr(bx,by,colW,mH[i],14); g.strokeStyle='#e4e6ea'; g.stroke();
+    const w1=txt(`${m}월`,bx+22,by+22+28,30,800,'#17191c'); txt(String(y),bx+22+w1+10,by+22+28,16,500,'#7a8089');
+    const dy=by+22+30+14+14; '일월화수목금토'.split('').forEach((d,k)=>txt(d,bx+22+k*cellW+cellW/2,dy,14,600,k===0?'#d0433a':k===6?'#2f63c9':'#7a8089','center'));
+    const first=new Date(y,m-1,1).getDay(), last=new Date(y,m,0).getDate(); const y0=dy+8+8;
+    for(let d=1;d<=last;d++){ const pos=first+d-1, w=pos%7, r=Math.floor(pos/7); const x=bx+22+w*cellW, cy=y0+r*(cellH+4); const ds=`${y}-${pad(m)}-${pad(d)}`;
+      let ci=items.findIndex(it=>ds===it.s||ds===it.e); if(ci<0){ for(let q=items.length-1;q>=0;q--) if(ds>=items[q].s&&ds<=items[q].e){ ci=q; break; } } let fg=w===0?'#d0433a':w===6?'#2f63c9':'#17191c', wt=500, lab='';
+      if(ci>=0){ const it=items[ci], isS=ds===it.s, isE=ds===it.e; const L=isS||d===1||w===0, R=isE||d===last||w===6;
+        g.beginPath(); g.roundRect?g.roundRect(x,cy,cellW,cellH,[L?10:0,R?10:0,R?10:0,L?10:0]):g.rect(x,cy,cellW,cellH);
+        g.fillStyle=(isS||isE)?col[ci][0]:col[ci][1]; g.fill(); fg=(isS||isE)?'#fff':'#17191c';
+        if(isS||isE){ wt=700; let nm=it.n; g.font=`600 12px ${F}`; const tail=isS?' 시작':' 종료'; while(g.measureText(nm+tail).width>cellW-16&&nm.length>1) nm=nm.slice(0,-1); lab=nm+tail; } }
+      txt(String(d),x+10,cy+26,18,wt,fg); if(lab) txt(lab,x+10,cy+cellH-9,12,600,'rgba(255,255,255,.95)'); } });
+  rr(P,noteY,W-2*P,96,14); g.fillStyle='#f6f7f9'; g.fill();
+  const first2=(s.name||'').length>=3?(s.name||'').slice(1):(s.name||'');
+  txt(`이후 일정은 ${mentor?`담당 ${mentor}가 `:''}${first2} 학생 스케줄에 맞춰 추가해 드릴 예정입니다.`,P+28,noteY+42,19,500,'#2b2f35');
+  txt('따로 걱정하지 않으셔도 괜찮습니다 :)',P+28,noteY+72,19,500,'#2b2f35');
+  txt(S.settings.branch||'코리아AI아카데미',W-P-28,noteY+56,15,400,'#7a8089','right');
+  return cv; }
+async function stuCalOpen(){ readStudentForm(); const s=SM; const items=stuCalItems(s);
+  if(!items.length){ toast('달력에 넣을 수업이 없어요','수강 과목을 연결하거나 수강 날짜를 넣어 주세요.'); return; }
+  try{ if(document.fonts&&document.fonts.load) await Promise.all([document.fonts.load('800 46px Pretendard'),document.fonts.load('500 18px Pretendard')]); }catch(e){}
+  const cv=stuCalDraw(s,items); const url=cv.toDataURL('image/png'); const fn=`${s.name||'학생'} 학생 수업 일정표.png`;
+  STUCAL={cv,url,fn,back:s};
+  openModal(`${mHead('수업 일정표 이미지')}<div class="body"><p class="sc-hint">학부모님께 보낼 달력이에요. "이미지 복사"를 누르고 카톡 대화창에 붙여 넣으면 바로 보내져요.</p><div class="sc-prev"><img src="${url}" alt="${esc(fn)}"></div></div>
+    <footer><button class="btn ghost" data-act="stuCalBack">${ic('left')}학생 정보로</button><a class="btn" href="${url}" download="${esc(fn)}">${ic('dl')}이미지 저장</a><button class="btn pri" data-act="stuCalCopy">${ic('copy')}이미지 복사</button></footer>`,'wide'); }
+let STUCAL=null;
 function stuCls(c){ const d=(c.days&&c.days.length?c.days:(typeof defaultDays==='function'?defaultDays(c):[])).map(x=>DOW[x]).join(''); return `${c.start?yyDot(c.start):'?'}~${courseEnd(c)?yyDot(courseEnd(c)):'?'}${d?' · '+d:''}${c.time?' '+c.time:''}`; }
 function stuLinkRows(s){ const cs=(s.courses||[]).map(id=>D().courses[id]).filter(Boolean).sort((a,b)=>(a.start||'').localeCompare(b.start||'')); if(!cs.length) return '';
   const all=Object.values(D().courses||{});
@@ -10055,6 +10115,9 @@ const ACT={
   addLog:()=>{ readStudentForm(); const t=$('#lgText').value.trim(); if(!t) return; SM.logs=[...(SM.logs||[]),{d:$('#lgDate').value||todayStr(),t}]; drawStudent(); },
   rmLog:el=>{ readStudentForm(); SM.logs.splice(+el.dataset.i,1); drawStudent(); },
   sfPvDel:el=>{ readStudentForm(); const i=+el.dataset.i; SM.prevCourses=(SM.prevCourses||[]).filter((_,k)=>k!==i); stuRedraw(); },
+  stuCal:()=>{ stuCalOpen(); },
+  stuCalBack:()=>{ const b=STUCAL&&STUCAL.back; if(b){ SM=b; drawStudent(); } else closeModal(); },
+  stuCalCopy:async()=>{ if(!STUCAL) return; try{ const blob=await new Promise(r=>STUCAL.cv.toBlob(r,'image/png')); await navigator.clipboard.write([new ClipboardItem({'image/png':blob})]); toast('이미지를 복사했어요','카톡 대화창에 붙여 넣기(Ctrl+V) 하세요.'); }catch(e){ toast('복사가 안 되는 환경이에요','"이미지 저장"으로 받아서 보내 주세요.'); } },
   saveStudent:()=>{ const s=readStudentForm(); if(!s.name){ toast('이름을 적어 주세요',''); return; }
     const lg=$('#lgText')&&$('#lgText').value.trim(); if(lg) s.logs=[...(s.logs||[]),{d:$('#lgDate').value||todayStr(),t:lg}];
     const isNew=!s.id; if(isNew){ s.id=uid('s'); s.at=Date.now(); } const o=clone(s); ['_tab','_lk','_paste','_cb','_asNew','_dk'].forEach(k=>delete o[k]); store.put('students',o); closeModal(); toast(isNew?'학생을 추가했어요':'저장했어요',''); render(); },
@@ -10206,6 +10269,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-solo-261210-1930';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-solo-261211-1500';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
