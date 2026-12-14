@@ -2351,6 +2351,12 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .sc-hint{font-size:13px;color:var(--muted);margin:0 0 12px}
 .sc-prev{max-height:62vh;overflow:auto;border:1px solid var(--line);border-radius:12px;background:#fff}
 .sc-prev img{display:block;width:100%;height:auto}
+
+.nt-only{margin-left:auto;font-size:12.5px;font-weight:500;color:var(--muted);gap:6px}
+.nt-only small{color:var(--faint);font-weight:400}
+.nt-due h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dn-dh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.dn-none{color:var(--faint);font-size:12.5px}
 </style>
 </head>
 <body>
@@ -3613,17 +3619,20 @@ function brAsk(then){ if(S.view==='timetable'&&S.calCampus) return then(brHome()
 /* ===== 개강안내 할 일: 개강 일주일 전 · 하루 전에 '누구에게 보내야 하는지' =====
    일주일 전(D-7 ~ D-2)과 하루 전(D-1 ~ 당일) 안내를 따로 체크해요. 환불한 학생은 빼요 */
 const NT_STAGES=[{k:'w7',label:'개강하기 일주일 전',from:7,to:2},{k:'d1',label:'개강 하루 전',from:1,to:0}];
+const ntOnly=()=>lsGet('md.ntOnly')!=='0';
+function ntOnlyBtn(all,shown){ const on=ntOnly(); const hid=all-shown; return `<label class="check nt-only" title="학생이 연결된 과목만 보여요"><input type="checkbox" class="ntOnlyChk" ${on?'checked':''}>등록한 학생만 보기${on&&hid?` <small>(학생 없는 ${hid}개 숨김)</small>`:''}</label>`; }
+document.addEventListener('change',e=>{ if(e.target&&e.target.classList&&e.target.classList.contains('ntOnlyChk')){ lsSet('md.ntOnly',e.target.checked?'1':'0'); render(); } });
 function ntDueItems(){ const t=todayStr(); const out=[];
   list('courses').forEach(c=>{ if(!c.start) return; const d=diffDays(t,c.start); const st=NT_STAGES.find(x=>d<=x.from&&d>=x.to); if(!st) return;
     const key=c.id+'|'+st.k; const sts=studentsIn(c.id).filter(x=>x.status!=='환불').sort((a,b)=>a.name.localeCompare(b.name,'ko'));
     out.push({c,st,d,key,sts,left:sts.filter(x=>!(x.sent||{})[key])}); });
   return out.sort((a,b)=>a.c.start.localeCompare(b.c.start)||String(a.c.name).localeCompare(String(b.c.name),'ko')); }
 /* 홈 '다음 개강' 카드: 개강 일주일 전 · 하루 전에 안내해야 할 학생 이름을 바로 보여 줘요 (체크하면 보냄 처리) */
-function dnDue(){ const L=ntDueItems(); if(!L.length) return '';
-  return `<div class="dn-due"><div class="dn-dh">개강안내 해야 될 학생</div>${L.map(({c,st,d,key,sts,left})=>`<div class="dn-di">
+function dnDue(){ const ALL=ntDueItems(); const L=ntOnly()?ALL.filter(x=>x.sts.length):ALL; if(!ALL.length) return '';
+  return `<div class="dn-due"><div class="dn-dh">개강안내 해야 될 학생${ntOnlyBtn(ALL.length,L.length)}</div>${L.length?'':'<small class="dn-none">학생이 등록된 과목 중에는 안내할 개강이 없어요</small>'}${L.map(({c,st,d,key,sts,left})=>`<div class="dn-di">
     <div class="dn-dt"><span class="dn-st">${st.k==='w7'?'일주일 전':'하루 전'} · ${d===0?'오늘 개강':'D-'+d}</span><b>${esc(c.name)}</b><small>${sts.length?(left.length?`${left.length}명 남음`:'모두 보냄'):'연결된 학생 없음'}</small></div>
     ${sts.length?`<div class="dn-ppl">${sts.map(x=>{ const done=(x.sent||{})[key]; return `<label class="dn-p ${done?'done':''}" title="${esc(x.phone||'')}"><input type="checkbox" class="ntDueSent" data-k="${esc(key)}" data-id="${x.id}" ${done?'checked':''}>${esc(x.name)}</label>`; }).join('')}</div>`:''}</div>`).join('')}</div>`; }
-function ntDue(){ const L=ntDueItems(); S.ntOpen=S.ntOpen||{};
+function ntDue(){ const ALL=ntDueItems(); const L=ntOnly()?ALL.filter(x=>x.sts.length):ALL; S.ntOpen=S.ntOpen||{};
   const body=L.length?L.map(it=>{ const {c,st,d,key,sts,left}=it; const open=!!S.ntOpen[key];
     return `<div class="nt-card ${open?'open':''} ${left.length?'':'done'}">
       <div class="nt-head" data-act="ntDueOpen" data-k="${esc(key)}" role="button" tabindex="0" aria-expanded="${open}">
@@ -3637,8 +3646,8 @@ function ntDue(){ const L=ntDueItems(); S.ntOpen=S.ntOpen||{};
           :`<div class="empty"><b>이 수업에 연결된 학생이 없어요</b>학생 정보에서 수강 과목을 연결하면 여기에 떠요.</div>`}
         <div class="btns" style="margin-top:10px;justify-content:flex-end"><button class="btn sm" data-act="ntDueGo" data-id="${c.id}" data-st="${st.k}">${ic('send')}안내 문자 보기</button>${left.length?`<button class="btn sm" data-act="ntDueAll" data-k="${esc(key)}">모두 보냄으로 표시</button>`:''}</div></div>`:''}
     </div>`; }).join('')
-    :`<div class="empty"><b>지금 안내할 개강이 없어요</b>개강 일주일 전과 하루 전이 되면 여기에 과정과 안내할 학생 수가 떠요.</div>`;
-  return `<section class="pane nt-due"><h2>개강안내 할 일 <small>개강 일주일 전 · 하루 전</small></h2>${body}</section>`; }
+    :`<div class="empty"><b>지금 안내할 개강이 없어요</b>${ALL.length&&ntOnly()?'학생이 등록된 과목 중에는 없어요. 학생 없는 과목까지 보려면 "등록한 학생만 보기"를 끄세요.':'개강 일주일 전과 하루 전이 되면 여기에 과정과 안내할 학생 수가 떠요.'}</div>`;
+  return `<section class="pane nt-due"><h2>개강안내 할 일 <small>개강 일주일 전 · 하루 전</small>${ALL.length?ntOnlyBtn(ALL.length,L.length):''}</h2>${body}</section>`; }
 document.addEventListener('change',e=>{ const el=e.target; if(!el.classList||!el.classList.contains('ntDueSent')) return; const x=D().students[el.dataset.id]; if(!x) return;
   const sent={...(x.sent||{})}; if(el.checked) sent[el.dataset.k]=todayStr(); else delete sent[el.dataset.k]; store.put('students',{...x,sent}); render(); });
 document.addEventListener('keydown',e=>{ const el=e.target; if((e.key==='Enter'||e.key===' ')&&el.classList&&el.classList.contains('nt-head')){ e.preventDefault(); el.click(); } });
@@ -10242,6 +10251,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-desk-261211-1500';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-desk-261214-1100';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
