@@ -2357,6 +2357,10 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .nt-due h2{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dn-dh{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .dn-none{color:var(--faint);font-size:12.5px}
+
+.tt-only #dock,.tt-only .tn-nav,.tt-only #rail,.tt-only #sheetnav{display:none!important}
+.tt-only .tn-right>*:not([data-act=lockNow]):not(.sync){display:none!important}
+.tt-only .tn-right>[data-act=lockNow]{display:inline-flex!important}
 </style>
 </head>
 <body>
@@ -3430,8 +3434,11 @@ function closeDrawer(){ const s=$('#sheetnav'); if(s&&s.classList.contains('open
 /* ---------- render ---------- */
 let renderPending=false,renderDirty=false;
 function scheduleRender(){ if(renderPending) return; renderPending=true; requestAnimationFrame(()=>{ renderPending=false; const a=document.activeElement; if(a&&a.closest&&a.closest('#view')&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)){ renderDirty=true; renderSide(); return; } S._sched=true; render(); }); }
+/* 시간표 전용 화면: 주소 끝에 ?only=timetable (또는 calendar.html) — 메뉴 없이 지점별 시간표 달력만 보여요 */
+const TT_ONLY=/[?&]only=timetable\b/.test(location.search);
+if(TT_ONLY){ document.documentElement.classList.add('tt-only'); }
 function render(){
-  renderDirty=false;
+  renderDirty=false; if(TT_ONLY&&S.view!=='timetable'){ S.view='timetable'; S.calBranch=S.calBranch||'*'; }
   /* 예전 데이터 고치기(위치 문구 · 점심시간)는 데이터가 바뀔 때만 → 매번 전체를 돌지 않게 */
   const migK=S.mode!=='loading'&&!S.gate?`${S.mode}|${list('courses').length}|${list('snippets').length}`:'';
   if(migK&&S._migK!==migK){ S._migK=migK;
@@ -8809,7 +8816,7 @@ Object.assign(WACT,{
    홈: 인사 + 스탯 카드 4개 + 학생 스케줄 원 + 다음 개강 · 알림
    폰은 지금과 같은 위쪽 줄 + 아래 메뉴를 그대로 써요. 설정 → 화면 배치에서 고르고, ?layout=dash 링크로 미리 볼 수 있어요. */
 (function(){ try{ const q=new URLSearchParams(location.search).get('layout'); if(q==='dash'||q==='base') sessionStorage.setItem('md.layoutPv',q); }catch(e){} })();
-function isDash(){ let pv=''; try{ pv=sessionStorage.getItem('md.layoutPv')||''; }catch(e){} return (pv||S.settings.layout||'dash')==='dash'; }
+function isDash(){ if(typeof TT_ONLY!=='undefined'&&TT_ONLY) return false; let pv=''; try{ pv=sessionStorage.getItem('md.layoutPv')||''; }catch(e){} return (pv||S.settings.layout||'dash')==='dash'; }
 if(typeof PERSONAL_KEYS!=='undefined') PERSONAL_KEYS.push('layout');
 function applyLayout(){ const on=isDash(); document.body.classList.toggle('dash',on);
   let r=document.getElementById('rail'); if(on&&!r){ r=document.createElement('nav'); r.id='rail'; r.className='rail'; r.setAttribute('aria-label','메뉴'); document.querySelector('.shell').prepend(r); }
@@ -10251,6 +10258,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-desk-261214-1100';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-desk-261216-1200';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
