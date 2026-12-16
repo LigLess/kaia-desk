@@ -2361,6 +2361,18 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .tt-only #dock,.tt-only .tn-nav,.tt-only #rail,.tt-only #sheetnav{display:none!important}
 .tt-only .tn-right>*:not([data-act=lockNow]):not(.sync){display:none!important}
 .tt-only .tn-right>[data-act=lockNow]{display:inline-flex!important}
+
+/* 시간표 전용 화면: 꾸밈 없이 읽기 쉬운 흰 바탕 */
+html.tt-only .space,html.tt-only #bgfx{display:none!important}
+html.tt-only body{background:#f4f5f7!important;color:#17191c}
+html.tt-only .topnav{background:#fff!important;border:1px solid #e3e5e9!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.tt-only .pane{background:#fff!important;border:1px solid #e3e5e9!important;box-shadow:0 1px 2px rgba(16,24,40,.05)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+html.tt-only .view{animation:none!important}
+.tto-nav{display:flex;gap:6px;margin:0 12px}
+html.tt-only .pane::before,html.tt-only .pane::after{display:none!important}
+.tto-nav button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:10px;border:1px solid #e3e5e9;background:#fff;color:#4a4f57;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
+.tto-nav button svg{width:16px;height:16px}
+.tto-nav button.on{background:#17191c;border-color:#17191c;color:#fff}
 </style>
 </head>
 <body>
@@ -3437,8 +3449,10 @@ function scheduleRender(){ if(renderPending) return; renderPending=true; request
 /* 시간표 전용 화면: 주소 끝에 ?only=timetable (또는 calendar.html) — 메뉴 없이 지점별 시간표 달력만 보여요 */
 const TT_ONLY=/[?&]only=timetable\b/.test(location.search);
 if(TT_ONLY){ document.documentElement.classList.add('tt-only'); }
+function ttoNav(){ const m=document.getElementById('topnav'); if(!m) return; let n=document.getElementById('ttoNav'); if(!n||!m.contains(n)){ n=document.createElement('nav'); n.id='ttoNav'; n.className='tto-nav'; n.setAttribute('aria-label','화면'); const b=m.querySelector('.brand,.wordmark,a,div'); b&&b.nextSibling?m.insertBefore(n,b.nextSibling):m.appendChild(n); }
+  n.hidden=!!S.gate; n.innerHTML=[['timetable','시간표','cal'],['memo','메모','edit']].map(([v,t,i])=>`<button class="${S.view===v?'on':''}" data-go="${v}" aria-current="${S.view===v?'page':'false'}">${ic(i)}${t}</button>`).join(''); }
 function render(){
-  renderDirty=false; if(TT_ONLY&&S.view!=='timetable'){ S.view='timetable'; S.calBranch=S.calBranch||'*'; }
+  renderDirty=false; if(TT_ONLY&&S.view!=='timetable'&&S.view!=='memo'){ S.view='timetable'; S.calBranch=S.calBranch||'*'; } 
   /* 예전 데이터 고치기(위치 문구 · 점심시간)는 데이터가 바뀔 때만 → 매번 전체를 돌지 않게 */
   const migK=S.mode!=='loading'&&!S.gate?`${S.mode}|${list('courses').length}|${list('snippets').length}`:'';
   if(migK&&S._migK!==migK){ S._migK=migK;
@@ -3446,7 +3460,7 @@ function render(){
     try{ list('courses').forEach(c=>{ const f=fixLunchTime(c); if(f) store.put('courses',{...c,time:f}); }); }catch(e){}
   }
   document.body.classList.toggle('gate',!!S.gate);
-  renderSide();
+  renderSide(); if(TT_ONLY) ttoNav();
   const V={home:vHome,timetable:vTimetable,notice:vNotice,students:vStudents,alarms:vAlarms,team:vTeam,progress:vHome,tasks:vTasks,memo:vMemo,quote:vQuote,hw:(typeof vHw==='function'?vHw:vHome),snippets:vSnippets,biz:vBiz,guide:vGuide,settings:vSettings}[S.view]||vHome;
   if(S.view==='guide'&&!S.gate&&$('#view').dataset.v==='guide'&&$('#guideFrame')){ afterRender(); return; }   // 가이드는 다시 그리지 않음 (보던 위치 유지)
   const html=S.gate?vLogin():(S.demo?demoBanner():'')+V();
@@ -4843,7 +4857,7 @@ const bgfx={
   }
 };
 function applyTheme(name){
-  const k=name||S.settings.theme||'studio'; const key=BG_THEMES[k]?k:'studio';
+  const k=TT_ONLY?'studio':(name||S.settings.theme||'studio'); const key=BG_THEMES[k]?k:'studio';
   const was=document.body.classList.contains('hud');
   document.body.dataset.bg=key; document.body.classList.toggle('dark',!BG_THEMES[key].light); document.body.classList.toggle('hud',!!BG_THEMES[key].hud); document.body.classList.toggle('hlight',!!BG_THEMES[key].hlight); document.body.classList.toggle('exec',!!BG_THEMES[key].exec); document.body.classList.toggle('gold',false); document.body.classList.toggle('xw',!!BG_THEMES[key].xw); document.body.classList.toggle('xg',!!BG_THEMES[key].xg); document.body.classList.toggle('xr',!!BG_THEMES[key].xr); document.body.classList.toggle('xl',!!BG_THEMES[key].xl); document.body.classList.toggle('xo',!!BG_THEMES[key].xo); document.body.classList.toggle('xn',!!BG_THEMES[key].xn); if(BG_THEMES[key].hlight||BG_THEMES[key].exec) document.body.classList.remove('dark'); lsSet('md.bg',key); bgfx.set(key);
   const m=document.querySelector('meta[name="theme-color"]'); if(m) m.setAttribute('content',BG_THEMES[key].meta?BG_THEMES[key].meta:BG_THEMES[key].xr?'#fdf4f7':BG_THEMES[key].xl?'#f6f4fd':BG_THEMES[key].xg?'#050505':BG_THEMES[key].xw?'#f6f7f9':BG_THEMES[key].exec?'#f6f6f3':BG_THEMES[key].hlight?'#f1f4f7':BG_THEMES[key].light?'#ffffff':BG_THEMES[key].hud?'#000000':'#05040f');
@@ -10258,6 +10272,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-desk-261216-1200';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-desk-261216-1630';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
