@@ -2400,6 +2400,14 @@ html.tt-only .pane::before,html.tt-only .pane::after{display:none!important}
 .tto-nav button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:10px;border:1px solid #e3e5e9;background:#fff;color:#4a4f57;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
 .tto-nav button svg{width:16px;height:16px}
 .tto-nav button.on{background:#17191c;border-color:#17191c;color:#fff}
+
+.ttpk{display:inline-flex;align-items:center;justify-content:center;padding:4px;cursor:pointer}
+.ttpk input{width:17px;height:17px;margin:0;cursor:pointer;accent-color:var(--ink,#111)}
+.ttpk-th,.ttpk-td{width:34px;padding-right:0!important}
+.t tr.picked td{background:var(--surface-2)}
+.qs-w{display:inline-flex;align-items:center;gap:2px}
+.ttpk-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:4px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--surface,#fff);border:1px solid var(--line);box-shadow:0 10px 30px -12px rgba(0,0,0,.35)}
+.ttpk-bar span{flex:1;font-size:14px}
 </style>
 </head>
 <body>
@@ -3627,15 +3635,32 @@ function vTimetable0(){
     ${selBox}
   </section>
   <section class="pane"><h2>${M}월 과정 <small>${monthCs.length}개 · 진행 중 포함</small></h2>
-    ${monthCs.length?`<div class="tablewrap"><table class="t"><thead><tr><th>구분</th><th>과정명</th><th>기간</th><th class="hide-m">요일 · 시간</th><th class="hide-m">회차</th><th>학생</th><th>상태</th></tr></thead><tbody>
-    ${monthCs.map(c=>{const s=courseStatus(c);const p=progOf(c);return `<tr class="click" data-act="openCourse" data-id="${c.id}"><td><span class="chip ${c.kind==='주말'?'cyan':''}">${esc(c.kind||'기타')}</span></td><td class="wrap">${brTag(c)}${esc(c.name)}</td><td class="num">${fmtMD(c.start)} ~ ${fmtMD(courseEnd(c))}</td><td class="hide-m">${daysHtml(c)}<div class="t-time">${esc(c.time||'')}</div></td><td class="hide-m num">${p.total}회${c.total&&c.total!==p.total?' <span class="chip warn">표 '+c.total+'</span>':''}</td><td class="num">${studentsIn(c.id).length}명</td><td><span class="chip ${s.chip}">${s.label}</span></td></tr>`}).join('')}
+    ${monthCs.length?`<div class="tablewrap"><table class="t"><thead><tr><th class="ttpk-th"><label class="ttpk" title="이 달 과정 모두 고르기"><input type="checkbox" class="ttPickAll" data-ids="${monthCs.map(c=>c.id).join(',')}" ${monthCs.length&&monthCs.every(c=>ttPicked(c.id))?'checked':''}></label></th><th>구분</th><th>과정명</th><th>기간</th><th class="hide-m">요일 · 시간</th><th class="hide-m">회차</th><th>학생</th><th>상태</th></tr></thead><tbody>
+    ${monthCs.map(c=>{const s=courseStatus(c);const p=progOf(c);return `<tr class="click ${ttPicked(c.id)?'picked':''}" data-act="openCourse" data-id="${c.id}"><td class="ttpk-td"><label class="ttpk"><input type="checkbox" class="ttPick" data-id="${c.id}" ${ttPicked(c.id)?'checked':''} aria-label="인쇄할 시간표로 고르기"></label></td><td><span class="chip ${c.kind==='주말'?'cyan':''}">${esc(c.kind||'기타')}</span></td><td class="wrap">${brTag(c)}${esc(c.name)}</td><td class="num">${fmtMD(c.start)} ~ ${fmtMD(courseEnd(c))}</td><td class="hide-m">${daysHtml(c)}<div class="t-time">${esc(c.time||'')}</div></td><td class="hide-m num">${p.total}회${c.total&&c.total!==p.total?' <span class="chip warn">표 '+c.total+'</span>':''}</td><td class="num">${studentsIn(c.id).length}명</td><td><span class="chip ${s.chip}">${s.label}</span></td></tr>`}).join('')}
     </tbody></table></div>`:`<div class="empty"><b>${M}월에 등록된 과정이 없어요</b>위의 "엑셀 올리기"로 이번 달 시간표를 넣어 주세요. 형식이 달라도 제목줄(과정명 · 개강일 · 종강일 · 요일 · 시간)을 찾아 읽어요.</div>`}
   </section></div>`;
 }
 
 /* ---------- 지점별 시간표 ---------- */
 let BR_ASK=null;
-function vTimetable(){ if(!S.calBranch) S.calBranch=brHome(); const prev=S.brScope, pc=S.campusScope; S.brScope=S.calCampus?'*':S.calBranch; S.campusScope=!!S.calCampus; try{ return vTimetable0(); } finally{ S.brScope=prev; S.campusScope=pc; } }
+function vTimetable(){ if(!S.calBranch) S.calBranch=brHome(); const prev=S.brScope, pc=S.campusScope; S.brScope=S.calCampus?'*':S.calBranch; S.campusScope=!!S.calCampus; try{ return vTimetable0()+ttPickBar(); } finally{ S.brScope=prev; S.campusScope=pc; } }
+/* ===== 상담용 시간표 인쇄: 시간표 · 검색 결과에서 체크한 과정만 모아 A4 한 장으로 ===== */
+S.ttPick=S.ttPick||[];
+const ttPicked=id=>S.ttPick.includes(id);
+function ttPickBar(){ const n=S.ttPick.filter(id=>D().courses[id]).length; if(!n) return '';
+  return `<div class="ttpk-bar" role="region" aria-label="인쇄할 시간표"><span><b>${n}개</b> 골랐어요</span><button class="btn sm ghost" data-act="ttPickClear">선택 해제</button><button class="btn sm pri" data-act="ttPickPrint">${ic('dl')}골라 둔 시간표 인쇄</button></div>`; }
+document.addEventListener('click',e=>{ if(e.target.closest&&e.target.closest('.ttpk')) e.stopPropagation(); },true);
+document.addEventListener('change',e=>{ const el=e.target; if(!el.classList) return;
+  if(el.classList.contains('ttPick')){ const id=el.dataset.id; S.ttPick=el.checked?[...new Set([...S.ttPick,id])]:S.ttPick.filter(x=>x!==id); render(); }
+  else if(el.classList.contains('ttPickAll')){ const ids=(el.dataset.ids||'').split(',').filter(Boolean); S.ttPick=el.checked?[...new Set([...S.ttPick,...ids])]:S.ttPick.filter(x=>!ids.includes(x)); render(); } });
+function ttPrintHtml(){ const L=S.ttPick.map(id=>D().courses[id]).filter(Boolean).sort((a,b)=>(a.start||'').localeCompare(b.start||'')||String(a.name).localeCompare(String(b.name),'ko'));
+  const multi=new Set(L.map(brOf)).size>1; const d=new Date(); const today=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`;
+  const ymd=x=>x?`${x.slice(2,4)}.${x.slice(5,7)}.${x.slice(8,10)}(${DOW[new Date(x+'T00:00').getDay()]})`:'';
+  const rows=L.map(c=>{ const p=progOf(c); const days=(c.days&&c.days.length?c.days:defaultDays(c)).map(x=>DOW[x]).join('·');
+    return `<tr>${multi?`<td>${esc(brOf(c))}</td>`:''}<td class="nm">${esc(c.name)}</td><td>${esc(c.kind||'')}</td><td class="nb">${ymd(c.start)} ~ ${ymd(courseEnd(c))}</td><td>${esc(days)}</td><td class="nb">${esc(c.time||'')}</td><td class="nb">${p.total?p.total+'회':''}</td></tr>`; }).join('');
+  return `<div class="ttp"><style>.ttp{font-family:Pretendard,"Malgun Gothic",sans-serif;color:#111;padding:6mm 2mm}.ttp h1{font-size:22pt;margin:0 0 2mm;font-weight:800;letter-spacing:-.02em}.ttp .sub{display:flex;justify-content:space-between;font-size:10.5pt;color:#555;border-bottom:1.5pt solid #111;padding-bottom:3mm;margin-bottom:5mm}.ttp table{width:100%;border-collapse:collapse;font-size:11pt}.ttp th{background:#f2f3f5;font-weight:700;text-align:left;padding:3mm 2.5mm;border-bottom:1pt solid #999}.ttp td{padding:3.2mm 2.5mm;border-bottom:.6pt solid #d5d7db;vertical-align:top}.ttp .nm{font-weight:700}.ttp .nb{white-space:nowrap;font-variant-numeric:tabular-nums}.ttp tr{break-inside:avoid}</style>
+    <h1>수업 시간표 안내</h1><div class="sub"><span>${esc(S.settings.branch||'코리아AI아카데미')}${multi?'':' · '+esc(brOf(L[0]||{}))}</span><span>${today} 기준</span></div>
+    <table><thead><tr>${multi?'<th>지점</th>':''}<th>과정명</th><th>구분</th><th>기간</th><th>요일</th><th>시간</th><th>회차</th></tr></thead><tbody>${rows}</tbody></table></div>`; }
 function brTag(c,short){ if(S.calBranch!=='*'&&!S.calCampus) return ''; const b=brOf(c); return short?`<i class="br-s">${esc(b.replace(/^AI/,''))}</i>`:`<span class="chip br-c">${esc(b)}</span> `; }
 function brTabs(){ const all=Object.values(D().courses||{}); const n={}; all.forEach(c=>{ const b=brOf(c); n[b]=(n[b]||0)+1; });
   const extra=Object.keys(n).filter(b=>!BRANCHES.includes(b)); const L=[['*','전체 지점',all.length],...[...BRANCHES,...extra].map(b=>[b,b,n[b]||0])];
@@ -3652,7 +3677,7 @@ function calHitsBr(cq,t){
   const g={}; L.forEach(c=>{ const b=brOf(c); (g[b]=g[b]||[]).push(c); });
   const cur=S.calBranch; const order=[...BRANCHES,...Object.keys(g).filter(b=>!BRANCHES.includes(b))].filter(b=>g[b]).sort((a,b)=>(b===cur)-(a===cur));
   return `<div class="br-hits"><div class="br-hh">"${esc(cq)}" 모든 지점 ${L.length}개 반 · ${order.length}개 지점</div>${order.map(b=>{ const cs=g[b]; const up=cs.filter(c=>courseEnd(c)>=t);
-    return `<div class="cal-hits br-g"><span><b>${esc(b)}</b> ${cs.length}개 반${up.length!==cs.length?` · 진행/예정 ${up.length}`:''}</span>${(up.length?up:cs).slice(0,8).map(c=>`<button class="qs-c" data-act="calJumpBr" data-br="${esc(b)}" data-d="${c.start||''}" title="${esc(daysText(c))} ${esc(c.time||'')}">${c.start?fmtMD(c.start)+' ':''}${esc(c.name)}${c.time?` <small>${esc(c.time)}</small>`:''}</button>`).join('')}${(up.length?up:cs).length>8?`<em>외 ${(up.length?up:cs).length-8}개</em>`:''}</div>`; }).join('')}</div>`; }
+    return `<div class="cal-hits br-g"><span><b>${esc(b)}</b> ${cs.length}개 반${up.length!==cs.length?` · 진행/예정 ${up.length}`:''}</span>${(up.length?up:cs).slice(0,8).map(c=>`<span class="qs-w"><label class="ttpk"><input type="checkbox" class="ttPick" data-id="${c.id}" ${ttPicked(c.id)?'checked':''} aria-label="인쇄할 시간표로 고르기"></label><button class="qs-c" data-act="calJumpBr" data-br="${esc(b)}" data-d="${c.start||''}" title="${esc(daysText(c))} ${esc(c.time||'')}">${c.start?fmtMD(c.start)+' ':''}${esc(c.name)}${c.time?` <small>${esc(c.time)}</small>`:''}</button></span>`).join('')}${(up.length?up:cs).length>8?`<em>외 ${(up.length?up:cs).length-8}개</em>`:''}</div>`; }).join('')}</div>`; }
 function daysText(c){ try{ return (c.days&&c.days.length?c.days:defaultDays(c)).map(d=>DOW[d]).join(''); }catch(e){ return ''; } }
 /* 가져오기: 지금 보고 있는 지점으로. '전체 지점'이면 어느 지점인지 먼저 물어봐요 */
 function brAsk(then){ if(S.view==='timetable'&&S.calCampus) return then(brHome(),true); const k=S.view==='timetable'?S.calBranch:brHome(); if(k&&k!=='*') return then(k,false);
@@ -10077,6 +10102,8 @@ const ACT={
   calNext:()=>{ const [y,m]=S.calMonth.split('-').map(Number); S.calMonth=ym(ymd(new Date(y,m,1))); S.calSel=null; render(); },
   calToday:()=>{ S.calMonth=ym(todayStr()); S.calSel=todayStr(); render(); },
   calQClear:()=>{ S.calQ=''; render(); },
+  ttPickClear:()=>{ S.ttPick=[]; render(); },
+  ttPickPrint:()=>{ if(!S.ttPick.some(id=>D().courses[id])) return; printHTML(ttPrintHtml()); },
   calBr:el=>{ S.calBranch=el.dataset.k; S.calCampus=false; S.calSel=null; render(); },
   calCampus:()=>{ S.calCampus=!S.calCampus; S.calSel=null; render(); },
   calJumpBr:el=>{ const d=el.dataset.d; if(S.calBranch!=='*'&&!S.calCampus) S.calBranch=el.dataset.br; if(d){ S.calMonth=ym(d); S.calSel=d; } render(); },
@@ -10299,6 +10326,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-desk-261216-1640';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-desk-261218-1900';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
