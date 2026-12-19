@@ -2293,6 +2293,13 @@ body:not(.dark):not(.xn) .dh-stat.hot .sub:not(#z){color:color-mix(in srgb,var(-
 .chip.br-c{margin-right:4px}
 .im-br{font-size:13px;color:var(--muted)}.im-br b{color:var(--fg)}
 .br-pick-sep{margin:14px 0 8px;font-size:12px;color:var(--muted)}
+.bk .bk-t{margin-bottom:14px}.bk .bk-t td.r,.bk .bk-t th.r{text-align:right}
+.bk-sum{margin:0 0 14px;font-size:14px;line-height:1.7}.bk-sum small{color:var(--muted)}
+.bk-opt{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer}
+.bk-opt:has(input:checked){border-color:var(--accent,#2563eb);background:color-mix(in srgb,var(--accent,#2563eb) 6%,transparent)}
+.bk-opt input{margin-top:4px}.bk-opt span{display:flex;flex-direction:column;gap:3px}.bk-opt small{color:var(--muted);line-height:1.55}
+.st-seg button small{margin-left:5px;opacity:.6;font-size:.85em}
+.st-seg button.st-run.on{color:#0a7a45}.st-seg button.st-soon.on{color:#1d5fd1}.st-seg button.st-done.on{color:var(--muted)}
 .br-pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
 
 .sf-link{display:flex;flex-direction:column;gap:8px}
@@ -2783,7 +2790,7 @@ function memoDates(line,year,startMonth){
   return out;
 }
 function parseGridCell(text,ctx){
-  const raw=stripHtml(text); if(!/개강일\s*[:：]/.test(raw)) return null;
+  const raw=stripHtml(String(text).replace(/<\s*\/?\s*br\s*\/?\s*>/gi,'\n')); if(!/개강일\s*[:：]/.test(raw)) return null;
   const lines=raw.split('\n').map(x=>x.trim()).filter(Boolean);
   const get=k=>{ const m=raw.match(new RegExp(k+'\\s*[:：]\\s*([^\\n]*)')); return m?m[1].trim():''; };
   const name=lines[0].replace(/\s+/g,' ').replace(/＆/g,'&');
@@ -2792,14 +2799,22 @@ function parseGridCell(text,ctx){
   const start=parseDateCell(get('개강일'),ctx).date, end=parseDateCell(get('종강일'),ctx).date;
   const dd=parseDays(get('요일'));
   const memoIdx=raw.search(/강의메모\s*[:：]/); let memo=''; if(memoIdx>=0){ memo=raw.slice(memoIdx).replace(/^강의메모\s*[:：]\s*/,''); memo=memo.replace(/\n?강의일\s*[:：][^\n]*/,'').trim(); }
-  const hm=memo.match(/(\d+(?:\.\d+)?)\s*시간\s*[*xX×]\s*(\d+)\s*일/); const hours=hm?+hm[1]:null; const total=hm?+hm[2]:null;
+  /* "8시간*22일" · "4H*8일" · "3H*8D" · "8H*21일+6H*2일" */
+  const HRE=/(\d+(?:\.\d+)?)\s*(?:시간|[Hh])\s*[*xX×]\s*(\d+)\s*(?:일|[Dd]|회)/g;
+  const hms=[...memo.matchAll(HRE)]; const hours=hms.length?+hms[0][1]:null; const total=hms.length?hms.reduce((a,m)=>a+ +m[2],0):null;
   const cap=(get('정원/배정인원')||'').match(/(\d+)\s*\/\s*(\d+)/);
   const year=start?+start.slice(0,4):new Date().getFullYear(), sm=start?+start.slice(5,7):null;
   const skips=[],fixed=[],notes=[]; let timeOverride='';
-  for(const ln of memo.split('\n').map(x=>x.trim()).filter(Boolean)){
-    if(/^\d+(\.\d+)?\s*시간\s*[*xX×]/.test(ln)) { const rest=ln.replace(/^\d+(\.\d+)?\s*시간\s*[*xX×]\s*\d+\s*일/,'').trim(); if(!rest) continue; }
+  for(let ln of memo.split(/\n|●/).map(x=>x.trim()).filter(Boolean)){
+    ln=ln.replace(/^\*+\s*/,'');
+    if(/^\d+(\.\d+)?\s*(시간|[Hh])\s*[*xX×]/.test(ln)) { const rest=ln.replace(HRE,'').replace(/^[+\s]+/,'').trim(); if(!rest) continue; ln=rest; }
+    /* "16,21,23,28,4,6,11,13수업" — 날짜(일)만 순서대로 적은 수업일 */
+    const dl=ln.match(/^((?:\d{1,2}\s*[,，]\s*)+\d{1,2})\s*(?:일)?\s*수업/);
+    if(dl&&start){ let y=+start.slice(0,4), m=+start.slice(5,7), prev=0; const sd=+start.slice(8,10);
+      const ds=dl[1].split(/[,，]/).map(x=>+x.trim()); if(ds[0]<sd) { m++; if(m>12){m=1;y++;} }
+      ds.forEach(d=>{ if(prev&&d<prev){ m++; if(m>12){m=1;y++;} } prev=d; const v=validDate(y,m,d); v&&fixed.push(v); }); notes.push(ln); continue; }
     const tm=ln.match(/수업\s*시간\s*[:：]?\s*(\d{1,2}:\d{2})\s*[~∼\-]\s*(\d{1,2}:\d{2})/); if(tm){ timeOverride=`${tm[1]}~${tm[2]}`; notes.push(ln); continue; }
-    if(/휴강/.test(ln)&&!/(오전|오후|\d+\s*시간)\s*휴강/.test(ln)){ skips.push(...memoDates(ln.replace(/휴강.*/,''),year,sm)); notes.push(ln); continue; }
+    if(/휴강/.test(ln)&&!/(오전|오후|\d+\s*시간)\s*휴강/.test(ln)){ const pre=ln.replace(/휴강.*/,''); const post=ln.replace(/^.*?휴강\s*[:：]?/,''); skips.push(...memoDates(/\d\/\d/.test(pre)?pre:post.replace(/(강사|취업|모의|\d{1,2}:\d{2}).*/,''),year,sm)); notes.push(ln); continue; }
     if(/^[\d\/,，\s]+$/.test(ln)&&/\//.test(ln)){ fixed.push(...memoDates(ln,year,sm)); continue; }
     notes.push(ln);
   }
@@ -3577,7 +3592,7 @@ function vTimetable0(){
     const nq=cq.toLowerCase().replace(/\s/g,''); if(hay.toLowerCase().replace(/\s/g,'').includes(nq)) return true;
     if(/^[ㄱ-ㅎ]+$/.test(nq)&&typeof choOf==='function') return choOf(hay).replace(/\s/g,'').includes(nq);
     return typeof qsNorm==='function'&&qsNorm(hay).includes(qsNorm(cq)); };
-  const cs=list('courses').filter(c=>(f==='all'||c.kind===f)&&calHit(c));
+  const csK=list('courses').filter(c=>(f==='all'||c.kind===f)&&calHit(c)); const cs=csK.filter(c=>ttStatOk(c,t));
   const ev={}; const runCount={};
   cs.forEach(c=>{ if(c.start)(ev[c.start]=ev[c.start]||[]).push({k:'s',c}); const e=courseEnd(c); if(e)(ev[e]=ev[e]||[]).push({k:'e',c});
     if(c.start&&e&&c.start<=addDays(gridStart,42)&&e>=gridStart) sessionsOf(c).forEach(d=>{runCount[d]=(runCount[d]||0)+1}); });
@@ -3607,7 +3622,7 @@ function vTimetable0(){
     <div class="btns" style="justify-content:space-between;margin-bottom:14px">
       <div class="btns"><button class="btn sm" data-act="calPrev" aria-label="이전 달">${ic('left')}</button><b style="font-size:17px;font-weight:600;min-width:120px;text-align:center" class="num">${Y}년 ${M}월</b><button class="btn sm" data-act="calNext" aria-label="다음 달">${ic('right')}</button><button class="btn sm ghost" data-act="calToday">오늘</button></div>
       <div class="btns"><div class="cal-q"><input id="calQ" class="in" placeholder="과목 검색 (초성 OK)" value="${esc(S.calQ||'')}" autocomplete="off">${cq?'<button class="cal-qx" data-act="calQClear" aria-label="검색 지우기">×</button>':''}</div>
-      <div class="seg">${[['all','전체'],['평일','평일'],['주말','주말']].map(([k,l])=>`<button class="${f===k?'on':''}" data-act="calFilter" data-k="${k}">${l}</button>`).join('')}</div></div>
+      ${ttStatSeg(csK)}<div class="seg">${[['all','전체'],['평일','평일'],['주말','주말']].map(([k,l])=>`<button class="${f===k?'on':''}" data-act="calFilter" data-k="${k}">${l}</button>`).join('')}</div></div>
     </div>
     ${cq?calHitsBr(cq,t):''}
     <div class="cal">${[...DOW].map(x=>`<div class="h">${x}</div>`).join('')}${cells}</div>
@@ -3653,7 +3668,7 @@ function calHitsBr(cq,t){
     if(hay.toLowerCase().replace(/\s/g,'').includes(nq)) return true;
     if(/^[ㄱ-ㅎ]+$/.test(nq)&&typeof choOf==='function') return choOf(hay).replace(/\s/g,'').includes(nq);
     return typeof qsNorm==='function'&&qsNorm(hay).includes(qsNorm(cq)); };
-  const L=Object.values(D().courses||{}).filter(c=>c&&(f==='all'||c.kind===f)&&(!S.calCampus||isCampus(c))&&hit(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  const L=Object.values(D().courses||{}).filter(c=>c&&(f==='all'||c.kind===f)&&(!S.calCampus||isCampus(c))&&ttStatOk(c,t)&&hit(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
   if(!L.length) return `<div class="cal-hits"><span>"${esc(cq)}"</span><em>모든 지점에서 맞는 과목이 없어요</em></div>`;
   const g={}; L.forEach(c=>{ const b=brOf(c); (g[b]=g[b]||[]).push(c); });
   const cur=S.calBranch; const order=[...BRANCHES,...Object.keys(g).filter(b=>!BRANCHES.includes(b))].filter(b=>g[b]).sort((a,b)=>(b===cur)-(a===cur));
@@ -10204,6 +10219,75 @@ const ACT={
   pasteStuGo:()=>pasteStudentsGo(),
   copyBm:()=>copyText(BOOKMARKLET),
 };
+/* ===== 기간시간표(인트라넷) 여러 지점 한 번에 교체 =====
+   파일 이름에 지역(부산·강남·신촌·인천·대구·대전·노원·캠퍼스)이 있으면 그 지점으로 넣어요.
+   '수업있음 · 시험대관 · 강의장대관 · 휴일공지 · 자격증 시험'은 수업이 아니라서 빼요.
+   지점 · 과정명 · 개강일이 같은 예전 과정은 학생 연결 · 진도 체크를 그대로 이어 받아요. */
+const TT_REGION=[['캠퍼스','__campus'],['부산','AI부산'],['강남','AI강남'],['신촌','AI신촌'],['인천','AI인천'],['대구','AI대구'],['대전','AI대전'],['노원','AI노원']];
+const ttRegionOf=n=>{ const x=String(n||'').replace(/\.[^.]+$/,''); for(const [k,b] of TT_REGION) if(x.includes(k)) return b; return null; };
+const TT_JUNK=/^(AI캠퍼스\s*)?수업\s*있음|시험\s*대관|강의장\s*대관|휴일\s*공지|자격증\s*시험|^[A-Z](\[[^\]]*\])?$/;
+let BK=null;
+{ const hx2=handleXlsx; handleXlsx=function(files){ const fs=[...files].filter(f=>/\.(xlsx|xlsm|xls)$/i.test(f.name)); if(fs.length&&fs.length===[...files].length&&fs.every(f=>ttRegionOf(f.name))) return bulkTT(fs,()=>hx2(files)); return hx2(files); }; }
+async function bulkTT(files,fallback){
+  if(!window.XLSX){ toast('엑셀 도구를 불러오지 못했어요','인터넷 연결을 확인하고 새로고침해 주세요.'); return; }
+  const ctx={today:todayStr()}; const groups={}; const per=[];
+  for(const f of files){ const r=ttRegionOf(f.name); const campus=r==='__campus'; const br=campus?brHome():r; let n=0,j=0,w=0;
+    try{ const wb=XLSX.read(new Uint8Array(await readBuf(f)),{type:'array'});
+      for(const sn of wb.SheetNames){ const rows=XLSX.utils.sheet_to_json(wb.Sheets[sn],{header:1,raw:true,defval:''}); const g=parseGridSheet(rows,ctx)||[];
+        g.forEach(it=>{ if(!it.ok) return; const c=it.course; c.name=String(c.name).trim(); if(TT_JUNK.test(c.name)){ j++; return; }
+          c.branch=br; if(campus) c.campus=true; const k=[br,c.name,c.start,c.end,c.time,c.room].join('|'); if(groups[k]) return; groups[k]={c,warn:it.warn}; n++; if(it.warn.length) w++; }); }
+    }catch(e){ per.push({f:f.name,br:campus?'AI캠퍼스':br,err:true}); continue; }
+    per.push({f:f.name,br:campus?'AI캠퍼스':br,n,j,w}); }
+  const items=Object.values(groups); if(!items.length) return fallback();
+  BK={items,per}; drawBulkTT();
+}
+function bkKey(c){ return brOf(c)+'|'+aliasNorm(c.name)+'|'+(c.start||''); }
+function drawBulkTT(){
+  const {items,per}=BK; const t=todayStr(); const st={run:0,soon:0,done:0}; items.forEach(({c})=>{ const k=courseStatus(c,t).k; if(st[k]!==undefined) st[k]++; });
+  const old=Object.values(S.real.courses||{}); const nk=new Set(items.map(({c})=>bkKey(c))); const keep=old.filter(o=>nk.has(bkKey(o))).length;
+  const lost=old.filter(o=>!nk.has(bkKey(o))).map(o=>o.id); const lostSet=new Set(lost);
+  const stuHit=Object.values(S.real.students||{}).filter(s=>(s.courses||[]).some(id=>lostSet.has(id))).length;
+  openModal(`${mHead('기간시간표 한 번에 넣기')}<div class="body bk">
+    <table class="t bk-t"><thead><tr><th>파일</th><th>지점</th><th class="r">과정</th><th class="r">뺀 칸</th></tr></thead><tbody>
+    ${per.map(p=>`<tr><td class="wrap">${esc(p.f)}</td><td><b>${esc(p.br)}</b></td><td class="r num">${p.err?'<span class="chip bad">읽기 실패</span>':p.n+'개'}</td><td class="r num">${p.err?'':(p.j?p.j+'개':'-')}</td></tr>`).join('')}
+    </tbody></table>
+    <p class="bk-sum">모두 <b class="num">${items.length}</b>개 과정 · 개강중 <b class="num">${st.run}</b> · 개강예정 <b class="num">${st.soon}</b> · 종강 <b class="num">${st.done}</b><br><small>‘뺀 칸’은 수업있음 · 시험대관 · 강의장대관 · 휴일공지처럼 수업이 아닌 칸이에요. 두 파일에 같이 있는 과정은 한 번만 넣어요.</small></p>
+    <label class="bk-opt"><input type="radio" name="bkMode" value="replace" checked><span><b>지금 시간표 모두 지우고 이걸로 바꾸기</b><small>지금 있는 과정 ${old.length}개 중 같은 과정 ${keep}개는 학생 연결 · 진도 체크를 그대로 이어 받고, 나머지 ${lost.length}개는 지워요.${stuHit?` 지워지는 과정에 연결된 학생 ${stuHit}명은 그 과목 연결이 빠져요.`:''}</small></span></label>
+    <label class="bk-opt"><input type="radio" name="bkMode" value="merge"><span><b>지우지 않고 더하기</b><small>같은 과정은 새 일정으로 고치고, 없던 과정만 더해요.</small></span></label>
+    </div><footer><button class="btn ghost" data-act="close">취소</button><button class="btn pri" data-act="bulkTTGo">넣기</button></footer>`,'wide');
+}
+function bulkWrite(puts,dels){
+  const C=S.real.courses;
+  if(S.mode==='gas'){ const q=gas.loadQ(); const v=Date.now();
+    puts.forEach(o=>{ C[o.id]=o; q['courses/'+o.id]={col:'courses',id:o.id,data:clone(o),del:false,v}; });
+    dels.forEach(id=>{ delete C[id]; q['courses/'+id]={col:'courses',id,data:null,del:true,v}; });
+    gas.saveQ(); store.saveLocal(); gas.state('busy'); clearTimeout(gas.timer); gas.timer=setTimeout(()=>gas.flush(),300); return; }
+  if(S.mode==='local'){ puts.forEach(o=>{ C[o.id]=o; }); dels.forEach(id=>{ delete C[id]; }); store.saveLocal(); return; }
+  puts.forEach(o=>store.put('courses',o)); dels.forEach(id=>store.del('courses',id));
+}
+function bulkTTGo(){
+  if(!BK) return; const mode=(document.querySelector('input[name=bkMode]:checked')||{}).value||'replace';
+  if(S.demo) startReal(true);
+  const old=Object.values(S.real.courses||{}); const by={}; old.forEach(o=>{ (by[bkKey(o)]=by[bkKey(o)]||[]).push(o); }); const used=new Set();
+  const puts=[]; let keep=0,add=0;
+  BK.items.forEach(({c})=>{ const ex=(by[bkKey(c)]||[]).find(o=>!used.has(o.id));
+    if(ex){ used.add(ex.id); const nu={...ex,...c,id:ex.id,prog:ex.prog||{},extras:ex.extras||[],memo:ex.memo||'',subject:ex.subject||'',zoom:ex.zoom||'',dayText:'',src:'기간시간표',at:ex.at||Date.now()};
+      if(!c.campus) delete nu.campus; ['fixedDates','total','daysB','end'].forEach(k=>{ if(c[k]===undefined) nu[k]=null; }); puts.push(nu); keep++; }
+    else { puts.push({...c,memo:'',id:uid('c'),prog:{},skips:c.skips||[],extras:[],src:'기간시간표',at:Date.now()}); add++; } });
+  const dels=mode==='replace'?old.filter(o=>!used.has(o.id)).map(o=>o.id):[];
+  bulkWrite(puts,dels); BK=null; closeModal(); S.calBranch=S.calBranch||'*'; render();
+  toast('시간표를 넣었어요',`새로 ${add}개 · 이어 받음 ${keep}개${dels.length?` · 지움 ${dels.length}개`:''}${S.mode==='gas'?' — 팀 서버에 올리는 데 1~2분 걸려요. 그동안 창을 닫지 마세요.':''}`);
+}
+ACT.bulkTTGo=()=>bulkTTGo();
+
+/* ===== 시간표 상태 구분: 개강중 · 개강예정 · 종강 ===== */
+const TT_STAT=[['all','전체'],['run','개강중'],['soon','개강예정'],['done','종강']];
+S.calStat=lsGet('md.calStat')||'all';
+const ttStatOk=(c,t)=>{ const k=S.calStat; if(!k||k==='all') return true; return courseStatus(c,t||todayStr()).k===k; };
+function ttStatSeg(base){ const t=todayStr(); const n={all:base.length,run:0,soon:0,done:0}; base.forEach(c=>{ const k=courseStatus(c,t).k; if(n[k]!==undefined) n[k]++; });
+  return `<div class="seg st-seg" role="tablist" aria-label="상태">${TT_STAT.map(([k,l])=>`<button class="${S.calStat===k?'on':''} st-${k}" data-act="calStat" data-k="${k}">${l}<small class="num">${n[k]}</small></button>`).join('')}</div>`; }
+ACT.calStat=el=>{ S.calStat=el.dataset.k; lsSet('md.calStat',S.calStat); render(); };
+
 document.addEventListener('click',e=>{
   if(S.locked) return;
   const g=e.target.closest('[data-go]'); if(g){ e.preventDefault(); if(modalEl&&g.closest('.modal')) closeModal(); go(g.dataset.go); return; }
@@ -10308,6 +10392,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-solo-261214-1100';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-solo-261219-1900';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
