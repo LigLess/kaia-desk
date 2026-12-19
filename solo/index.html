@@ -3591,8 +3591,8 @@ function vTimetable0(){
   let selBox='';
   if(S.calSel){ const x=S.calSel; const evs=ev[x]||[]; const running=cs.filter(c=>sessionsOf(c).includes(x));
     selBox=`<div class="cal-day"><h2 style="margin-bottom:6px">${fmtKo(x)}${HOLIDAYS[x]?` <span class="chip bad">${HOLIDAYS[x]}</span>`:''}</h2><div class="list">
-      ${evs.map(e=>`<div class="row click" data-act="openCourse" data-id="${e.c.id}"><span class="dbadge ${e.k}">${e.k==='s'?'개강':'종강'}</span><div class="grow"><div class="t1">${brTag(e.c)}${esc(e.c.name)}</div><div class="t2">${daysHtml(e.c)} ${esc(e.c.time||'')} · ${esc(e.c.room||'')}</div></div></div>`).join('')}
-      ${running.filter(c=>!evs.some(e=>e.c.id===c.id)).map(c=>{const p=progOf(c);return `<div class="row click" data-act="openCourse" data-id="${c.id}" data-tab="prog"><span class="dbadge n">${p.ss.indexOf(x)+1}회차</span><div class="grow"><div class="t1">${brTag(c)}${esc(c.name)}</div><div class="t2">${daysHtml(c)} ${esc(c.time||'')} · ${esc(c.room||'')}</div></div></div>`}).join('')}
+      ${evs.map(e=>`<div class="row click" data-act="openCourse" data-id="${e.c.id}"><span class="dbadge ${e.k}">${e.k==='s'?'개강':'종강'}</span><div class="grow"><div class="t1">${brTag(e.c)}${esc(e.c.name)}</div><div class="t2">${daysHtml(e.c)} ${esc(e.c.time||'')} · ${esc(e.c.room||'')}</div></div><label class="ttpk" title="인쇄할 시간표로 고르기"><input type="checkbox" class="ttPick" data-id="${e.c.id}" ${ttPicked(e.c.id)?'checked':''} aria-label="인쇄할 시간표로 고르기"></label></div>`).join('')}
+      ${running.filter(c=>!evs.some(e=>e.c.id===c.id)).map(c=>{const p=progOf(c);return `<div class="row click" data-act="openCourse" data-id="${c.id}" data-tab="prog"><span class="dbadge n">${p.ss.indexOf(x)+1}회차</span><div class="grow"><div class="t1">${brTag(c)}${esc(c.name)}</div><div class="t2">${daysHtml(c)} ${esc(c.time||'')} · ${esc(c.room||'')}</div></div><label class="ttpk" title="인쇄할 시간표로 고르기"><input type="checkbox" class="ttPick" data-id="${c.id}" ${ttPicked(c.id)?'checked':''} aria-label="인쇄할 시간표로 고르기"></label></div>`}).join('')}
       ${!evs.length&&!running.length?'<div class="empty">이 날은 수업이 없어요.</div>':''}</div></div>`; }
   const monthCs=cs.filter(c=>c.start&&c.start<=mEnd&&courseEnd(c)>=mStart).sort((a,b)=>a.start<b.start?-1:1);
   return `<div class="view">
@@ -4007,7 +4007,7 @@ function drawCourse(){
     body=`${sts.length?`<div class="list">${sts.map(s=>`<div class="row"><div class="grow"><div class="t1">${esc(s.name)} <span class="chip ${STATUS_CHIP[s.status]||''}">${esc(s.status)}</span></div><div class="t2 num">${esc(s.phone||'')}</div></div><button class="btn sm ghost" data-act="openStudent" data-id="${s.id}">정보</button><button class="btn sm ghost" data-act="unlinkStu" data-id="${s.id}">빼기</button></div>`).join('')}</div>`:'<div class="empty">아직 연결된 학생이 없어요.</div>'}
       <div class="btns"><select id="linkStu" class="in" style="flex:1;min-width:180px"><option value="">기존 학생 연결…</option>${others.map(s=>`<option value="${s.id}">${esc(s.name)} · ${esc(s.status)}</option>`).join('')}</select><button class="btn sm" data-act="linkStu">연결</button><button class="btn sm" data-act="newStudent" data-cid="${CM.id}">${ic('plus')}새 학생</button></div>`;
   }
-  const foot=CM.tab==='info'?`<footer>${isNew?'':`<button class="btn danger" data-act="delCourse" style="margin-right:auto">${ic('trash')}삭제</button>`}<button class="btn ghost" data-act="close">취소</button><button class="btn pri" data-act="saveCourse">${isNew?'추가':'저장'}</button></footer>`:'';
+  const foot=CM.tab==='info'?`<footer>${isNew?'':`<button class="btn danger" data-act="delCourse" style="margin-right:auto">${ic('trash')}삭제</button>`}${!isNew&&c.id?`<button class="btn" data-act="ttPickToggle" data-id="${c.id}">${ttPicked(c.id)?'인쇄 목록에서 빼기':'인쇄 목록에 담기'}</button>`:''}<button class="btn ghost" data-act="close">취소</button><button class="btn pri" data-act="saveCourse">${isNew?'추가':'저장'}</button></footer>`:'';
   const sc=modalEl?modalEl.querySelector('.sheet').scrollTop:0; const reuse=modalEl&&modalEl._kind==='course';
   const html=`${mHead(isNew?'과정 추가':esc(c.name))}${tabs}<div class="body">${body}</div>${foot}`;
   if(reuse){ modalEl.querySelector('.sheet').innerHTML=html; modalEl.querySelector('.sheet').scrollTop=sc; } else { openModal(html,'wide'); modalEl._kind='course'; }
@@ -10082,6 +10082,7 @@ const ACT={
   calToday:()=>{ S.calMonth=ym(todayStr()); S.calSel=todayStr(); render(); },
   calQClear:()=>{ S.calQ=''; render(); },
   ttPickClear:()=>{ S.ttPick=[]; render(); },
+  ttPickToggle:el=>{ const id=el.dataset.id; const on=!ttPicked(id); S.ttPick=on?[...S.ttPick,id]:S.ttPick.filter(x=>x!==id); el.textContent=on?'인쇄 목록에서 빼기':'인쇄 목록에 담기'; toast(on?'인쇄 목록에 담았어요':'인쇄 목록에서 뺐어요',on?`지금 ${S.ttPick.length}개 · 시간표 아래 "골라 둔 시간표 인쇄"로 뽑아요`:''); scheduleRender(); },
   ttPickPrint:()=>{ if(!S.ttPick.some(id=>D().courses[id])) return; printHTML(ttPrintHtml()); },
   calBr:el=>{ S.calBranch=el.dataset.k; S.calCampus=false; S.calSel=null; render(); },
   calCampus:()=>{ S.calCampus=!S.calCampus; S.calSel=null; render(); },
