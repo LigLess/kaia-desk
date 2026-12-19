@@ -2372,29 +2372,29 @@ html.tt-only .view{animation:none!important}
 /* 시간표 전용 화면: 좌우 여백 줄이고 글자 · 칸 키우기 */
 html.tt-only .shell{padding-left:12px!important;padding-right:12px!important}
 html.tt-only .main{padding-left:4px!important;padding-right:4px!important}
-html.tt-only .view{max-width:none!important;margin:0!important;font-size:16px}
-html.tt-only .vh h1,html.tt-only .view>header h1{font-size:34px}
-html.tt-only .pane{padding:22px 22px!important}
-html.tt-only .pane h2{font-size:19px}
-html.tt-only .cal{gap:6px}
-html.tt-only .cal .h{font-size:15px;font-weight:600;padding:6px 0}
-html.tt-only .cal .c{min-height:128px;padding:10px;gap:5px}
-html.tt-only .cal .c .n b{font-size:18px}
-html.tt-only .c.today .n>b{min-width:30px;height:30px;padding:0 7px}
+html.tt-only .view{max-width:none!important;margin:0!important;font-size:15px}
+html.tt-only .vh h1,html.tt-only .view>header h1{font-size:30px}
+html.tt-only .pane{padding:20px!important}
+html.tt-only .pane h2{font-size:17px}
+html.tt-only .cal{gap:5px}
+html.tt-only .cal .h{font-size:14px;font-weight:600;padding:5px 0}
+html.tt-only .cal .c{min-height:108px;padding:8px;gap:4px}
+html.tt-only .cal .c .n b{font-size:16px}
+html.tt-only .c.today .n>b{min-width:26px;height:26px;padding:0 6px}
 html.tt-only .cal .dots{font-size:12.5px}
 html.tt-only .topnav{max-width:none!important;width:auto!important;margin-left:0!important;margin-right:0!important}
 html.tt-only .cal .c .hol{font-size:12.5px}
-html.tt-only .cal .ev{font-size:14px;line-height:26px;height:26px;padding:0 9px}
+html.tt-only .cal .ev{font-size:13px;line-height:22px;height:22px;padding:0 8px}
 html.tt-only .cal .more{font-size:13px}
-html.tt-only .br-tabs button{height:40px;padding:0 16px;font-size:15px}
-html.tt-only .btn{font-size:15px}
-html.tt-only .t{font-size:15px}
-html.tt-only .t td,html.tt-only .t th{padding-top:12px;padding-bottom:12px}
-html.tt-only .row .t1{font-size:16px}html.tt-only .row .t2{font-size:14px}
-html.tt-only .cal-hits,html.tt-only .br-hh{font-size:14px}
-html.tt-only .qs-c{font-size:14px}
+html.tt-only .br-tabs button{height:36px;padding:0 14px;font-size:14px}
+html.tt-only .btn{font-size:14px}
+html.tt-only .t{font-size:14px}
+html.tt-only .t td,html.tt-only .t th{padding-top:10px;padding-bottom:10px}
+html.tt-only .row .t1{font-size:15px}html.tt-only .row .t2{font-size:13px}
+html.tt-only .cal-hits,html.tt-only .br-hh{font-size:13.5px}
+html.tt-only .qs-c{font-size:13.5px}
 html.tt-only .in{font-size:15px}
-html.tt-only .mm-t{font-size:16px}html.tt-only .mm-p{font-size:14px}html.tt-only .mm-text{font-size:17px}
+html.tt-only .mm-t{font-size:15px}html.tt-only .mm-p{font-size:13px}html.tt-only .mm-text{font-size:16px}
 
 html.tt-only .pane::before,html.tt-only .pane::after{display:none!important}
 .tto-nav button{display:inline-flex;align-items:center;gap:6px;height:36px;padding:0 16px;border-radius:10px;border:1px solid #e3e5e9;background:#fff;color:#4a4f57;font:inherit;font-size:14px;font-weight:600;cursor:pointer}
@@ -10326,6 +10326,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-desk-261218-1900';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-desk-261219-1410';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
