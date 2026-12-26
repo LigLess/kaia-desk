@@ -2417,7 +2417,7 @@ html.tt-only .pane::before,html.tt-only .pane::after{display:none!important}
 .ttr-hint{margin:0 0 12px;font-size:13px;color:var(--muted);line-height:1.6}.ttr-hint b{color:var(--text,#111);font-weight:600}
 .ttr-t{table-layout:fixed;width:100%}.ttr-t td{padding:4px 3px}.ttr-t th{padding:6px 6px;font-size:12px}
 .ttr-in{width:100%;height:34px;padding:0 8px;font-size:13px;min-width:0}.ttr-t .in.ttr-in.ed{background:#fff4d6;box-shadow:inset 0 0 0 1.5px #e2a92b;color:#111}
-.ttr-x{white-space:nowrap;text-align:right}.ttr-x .btn{padding:0 6px}
+.ttr-x{white-space:nowrap;text-align:right}.ttr-h{cursor:grab;color:var(--muted);text-align:center;letter-spacing:-3px;user-select:none;font-size:14px}.ttr-h:active{cursor:grabbing}.ttr-t tr.drag{opacity:.45}.ttr-dn svg{transform:rotate(180deg)}.ttr-x .btn{padding:0 6px}
 .ttpk-bar{position:sticky;bottom:12px;z-index:5;display:flex;align-items:center;gap:8px;margin-top:4px;padding:10px 12px 10px 16px;border-radius:14px;background:var(--surface,#fff);border:1px solid var(--line);box-shadow:0 10px 30px -12px rgba(0,0,0,.35)}
 .ttpk-bar span{flex:1;font-size:14px}
 </style>
@@ -3683,7 +3683,7 @@ function ttBaseRow(c){ const p=progOf(c); const days=(c.days&&c.days.length?c.da
   const wk=(c.days||[]).length&&(c.days||[]).every(x=>x===0||x===6); const per=qpMin(c.time)||(c.kind==='주말'||wk?240:180);
   return {id:c.id,name:String(c.name||''),kind:c.kind||'',period:`${ymd(c.start)} ~ ${ymd(courseEnd(c))}`,days,time:String(c.time||'').replace(/\s*[~∼–-]\s*/,'~'),per:ttHH(per),cnt:p.total?p.total+'회':'',tot:p.total?ttHH(per*p.total):''}; }
 function ttRows(){ return S.ttPick.map(id=>D().courses[id]).filter(Boolean).sort((a,b)=>(a.start||'9').localeCompare(b.start||'9')||(courseEnd(a)||'').localeCompare(courseEnd(b)||'')||String(a.name).localeCompare(String(b.name),'ko'))
-  .map(c=>({...ttBaseRow(c),...(S.ttEdit[c.id]||{})})); }
+  .map(c=>({...ttBaseRow(c),...(S.ttEdit[c.id]||{})})).map((r,i)=>[r,i]).sort((a,b)=>{ const O=S.ttOrder||[]; const x=O.indexOf(a[0].id), y=O.indexOf(b[0].id); return (x<0?1e6+a[1]:x)-(y<0?1e6+b[1]:y); }).map(x=>x[0]); }
 function ttPrintHtml(rowsIn){ const R=rowsIn||ttRows();
   const d=new Date(); const today=`${d.getFullYear()}.${pad(d.getMonth()+1)}.${pad(d.getDate())}`;
   const rows=R.map(r=>`<tr><td class="nm">${esc(r.name)}</td><td class="c">${esc(r.kind)}</td><td class="nb">${esc(r.period)}</td><td class="c nb">${esc(r.days)}</td><td class="c nb">${esc(r.time)}</td><td class="c nb">${esc(r.per)}</td><td class="c nb">${esc(r.cnt)}</td><td class="c nb">${esc(r.tot)}</td></tr>`).join('');
@@ -10274,10 +10274,10 @@ Object.assign(ACT,{ ttPickQuote:()=>ttToQuote(S.ttPick), ttQuoteOne:el=>ttToQuot
 function ttReview(){
   const R=ttRows();
   openModal(`${mHead('인쇄 전 확인')}<div class="body ttr">
-    <p class="ttr-hint">칸을 눌러 바로 고칠 수 있어요. 1회 시간이나 회차를 고치면 총 시간은 자동으로 다시 계산해요. 고친 칸은 색으로 표시돼요. <b>인쇄용으로만 바뀌고 과정 정보는 그대로예요.</b></p>
-    <div class="tablewrap"><table class="t ttr-t"><colgroup><col><col style="width:68px"><col style="width:226px"><col style="width:84px"><col style="width:136px"><col style="width:92px"><col style="width:66px"><col style="width:104px"><col style="width:132px"></colgroup>
-    <thead><tr>${TT_COLS.map(([,l])=>`<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
-    ${R.map(r=>{ const base=ttBaseRow(D().courses[r.id]); return `<tr data-id="${r.id}">${TT_COLS.map(([k])=>`<td><input class="in ttr-in ${r[k]!==base[k]?'ed':''}" data-k="${k}" value="${esc(r[k])}" aria-label="${k}"></td>`).join('')}<td class="ttr-x"><button class="btn sm ghost" data-act="ttrReset" data-id="${r.id}" title="이 줄 원래대로">되돌리기</button><button class="btn sm ghost" data-act="ttrDrop" data-id="${r.id}" title="인쇄에서 빼기" aria-label="인쇄에서 빼기">${ic('x')}</button></td></tr>`; }).join('')}
+    <p class="ttr-hint">칸을 눌러 바로 고칠 수 있어요. 왼쪽 ⋮⋮를 끌거나 ↑↓를 눌러 순서를 바꿀 수 있어요. 1회 시간이나 회차를 고치면 총 시간은 자동으로 다시 계산해요. 고친 칸은 색으로 표시돼요. <b>인쇄용으로만 바뀌고 과정 정보는 그대로예요.</b></p>
+    <div class="tablewrap"><table class="t ttr-t"><colgroup><col style="width:30px"><col><col style="width:68px"><col style="width:226px"><col style="width:84px"><col style="width:136px"><col style="width:92px"><col style="width:66px"><col style="width:104px"><col style="width:176px"></colgroup>
+    <thead><tr><th></th>${TT_COLS.map(([,l])=>`<th>${l}</th>`).join('')}<th></th></tr></thead><tbody>
+    ${R.map((r,ri)=>{ const base=ttBaseRow(D().courses[r.id]); return `<tr data-id="${r.id}"><td class="ttr-h" draggable="true" title="끌어서 순서 바꾸기" aria-label="끌어서 순서 바꾸기">⋮⋮</td>${TT_COLS.map(([k])=>`<td><input class="in ttr-in ${r[k]!==base[k]?'ed':''}" data-k="${k}" value="${esc(r[k])}" aria-label="${k}"></td>`).join('')}<td class="ttr-x"><button class="btn sm ghost" data-act="ttrMove" data-id="${r.id}" data-d="-1" title="위로" aria-label="위로" ${ri?'':'disabled'}>${ic('up2')}</button><button class="btn sm ghost ttr-dn" data-act="ttrMove" data-id="${r.id}" data-d="1" title="아래로" aria-label="아래로" ${ri<R.length-1?'':'disabled'}>${ic('up2')}</button><button class="btn sm ghost" data-act="ttrReset" data-id="${r.id}" title="이 줄 원래대로">되돌리기</button><button class="btn sm ghost" data-act="ttrDrop" data-id="${r.id}" title="인쇄에서 빼기" aria-label="인쇄에서 빼기">${ic('x')}</button></td></tr>`; }).join('')}
     </tbody></table></div></div>
     <footer><button class="btn ghost" data-act="ttrResetAll">모두 원래대로</button><span style="flex:1"></span><button class="btn ghost" data-act="close">닫기</button><button class="btn pri" data-act="ttrPrint">${ic('dl')}이대로 인쇄</button></footer>`,'wide xwide');
 }
@@ -10288,11 +10288,17 @@ document.addEventListener('input',e=>{ const el=e.target; if(!el.classList||!el.
     if(per&&n){ t.value=ttHH(per*n); if(t.value===base.tot) delete ed.tot; else ed.tot=t.value; t.classList.toggle('ed',t.value!==base.tot); } }
   if(k==='tot') ed._totHand=el.value!==base.tot;
   if(!Object.keys(ed).filter(x=>x[0]!=='_').length) delete S.ttEdit[id]; });
+/* 끌어서 순서 바꾸기 */
+let ttrDrag=null;
+document.addEventListener('dragstart',e=>{ const h=e.target.closest&&e.target.closest('.ttr-h'); if(!h) return; ttrDrag=h.closest('tr'); ttrDrag.classList.add('drag'); try{ e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',ttrDrag.dataset.id); e.dataTransfer.setDragImage(ttrDrag,20,20); }catch(err){} });
+document.addEventListener('dragover',e=>{ if(!ttrDrag) return; const tr=e.target.closest&&e.target.closest('.ttr-t tbody tr'); if(!tr||tr===ttrDrag) return; e.preventDefault(); const r=tr.getBoundingClientRect(); tr.parentNode.insertBefore(ttrDrag,e.clientY<r.top+r.height/2?tr:tr.nextSibling); });
+document.addEventListener('dragend',()=>{ if(!ttrDrag) return; ttrDrag.classList.remove('drag'); ttrDrag=null; S.ttOrder=[...document.querySelectorAll('.ttr-t tbody tr')].map(t=>t.dataset.id); ttReview(); });
 Object.assign(ACT,{
   ttrPrint:()=>{ const R=[...document.querySelectorAll('.ttr-t tbody tr')].map(tr=>{ const r={id:tr.dataset.id}; tr.querySelectorAll('.ttr-in').forEach(i=>{ r[i.dataset.k]=i.value; }); return r; });
     if(!R.length){ toast('인쇄할 과정이 없어요'); return; } printHTML(ttPrintHtml(R)); },
   ttrReset:el=>{ delete S.ttEdit[el.dataset.id]; ttReview(); },
-  ttrResetAll:()=>{ S.ttEdit={}; ttReview(); },
+  ttrResetAll:()=>{ S.ttEdit={}; S.ttOrder=null; ttReview(); },
+  ttrMove:el=>{ const ids=[...document.querySelectorAll('.ttr-t tbody tr')].map(t=>t.dataset.id); const i=ids.indexOf(el.dataset.id), j=i+(+el.dataset.d); if(i<0||j<0||j>=ids.length) return; [ids[i],ids[j]]=[ids[j],ids[i]]; S.ttOrder=ids; ttReview(); },
   ttrDrop:el=>{ S.ttPick=S.ttPick.filter(x=>x!==el.dataset.id); if(!S.ttPick.some(id=>D().courses[id])){ closeModal(); render(); return; } ttReview(); render(); }
 });
 
@@ -10469,6 +10475,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-desk-261219-2130';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-desk-261226-1330';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
