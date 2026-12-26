@@ -3076,7 +3076,7 @@ const isMyBr=c=>brOf(c)===brHome();
 const CAMPUS_RE=/크리에이터콘텐츠|바이브코딩풀스택|cowork|코워크|마케팅콘텐츠자동화|인스타그램채널|aice|에이스어소|ai-?pot|에이전트기반데이터|업무비서|생성형ai실무|4주마스터/i;
 const campusAuto=c=>CAMPUS_RE.test(String((c&&c.name)||'').replace(/\s/g,''));
 const isCampus=c=>c&&(typeof c.campus==='boolean'?c.campus:campusAuto(c));
-const list=col=>{ const a=Object.values(D()[col]||{}); if(col!=='courses') return a; const sc=S.brScope||brHome(); const b=sc==='*'?a:a.filter(c=>brOf(c)===sc); return S.campusScope?b.filter(isCampus):b; };
+const list=col=>{ const a=Object.values(D()[col]||{}); if(col!=='courses') return a; const sc=S.brScope||brHome(); const scs=String(sc).split(','); const b=sc==='*'?a:a.filter(c=>scs.includes(brOf(c))); return S.campusScope?b.filter(isCampus):b; };
 
 function normSettings(d){ const o={...clone(DEFAULT_SETTINGS),...d,tpl:{...TPL_DEFAULT,...(d.tpl||{})}}; if(o.tpl.s7===OLD_S7) o.tpl.s7=TPL_DEFAULT.s7; if(!Array.isArray(o.zooms)) o.zooms=clone(DEFAULT_SETTINGS.zooms); else if(!o.zoomsV2){ const have=new Set(o.zooms.map(z=>z.k)); o.zooms=[...o.zooms,...DEFAULT_SETTINGS.zooms.filter(z=>!have.has(z.k))].sort((a,b)=>a.k.localeCompare(b.k)); o.zoomsV2=true; } if(!o.rooms||typeof o.rooms!=='object') o.rooms=clone(DEFAULT_SETTINGS.rooms); if(!o.themeV2){ o.theme='studio'; o.themeV2=true; } if(!o.themeV3){ o.theme='jarvis'; o.themeV3=true; } if(!o.themeV4){ if(o.theme==='jarvis') o.theme='jarvisLight'; o.themeV4=true; } return o; }
 /* ---------- storage ---------- */
@@ -3691,10 +3691,11 @@ function ttPrintHtml(rowsIn){ const R=rowsIn||ttRows();
     <h1>수업 시간표 안내</h1><div class="sub"><span>${esc(S.settings.branch||'코리아AI아카데미')}</span><span>${today} 기준</span></div>
     <table><colgroup><col><col style="width:11mm"><col style="width:45mm"><col style="width:28mm"><col style="width:22mm"><col style="width:13mm"><col style="width:11mm"><col style="width:16mm"></colgroup>
     <thead><tr><th>과정명</th><th class="c">구분</th><th>기간</th><th class="c">요일</th><th class="c">시간</th><th class="c">1회</th><th class="c">회차</th><th class="c">총 시간</th></tr></thead><tbody>${rows}</tbody></table></div>`; }
-function brTag(c,short){ if(S.calBranch!=='*'&&!S.calCampus) return ''; const b=brOf(c); return short?`<i class="br-s">${esc(b.replace(/^AI/,''))}</i>`:`<span class="chip br-c">${esc(b)}</span> `; }
+const brMulti=()=>S.calBranch==='*'||String(S.calBranch||'').includes(',');
+function brTag(c,short){ if(!brMulti()&&!S.calCampus) return ''; const b=brOf(c); return short?`<i class="br-s">${esc(b.replace(/^AI/,''))}</i>`:`<span class="chip br-c">${esc(b)}</span> `; }
 function brTabs(){ const all=Object.values(D().courses||{}); const n={}; all.forEach(c=>{ const b=brOf(c); n[b]=(n[b]||0)+1; });
   const extra=Object.keys(n).filter(b=>!BRANCHES.includes(b)); const L=[['*','전체 지점',all.length],...[...BRANCHES,...extra].map(b=>[b,b,n[b]||0])];
-  return `<div class="br-tabs" role="tablist" aria-label="지점">${L.map(([k,l,c])=>`<button class="${!S.calCampus&&S.calBranch===k?'on':''}" data-act="calBr" data-k="${esc(k)}">${esc(l)}<small class="num">${c}</small></button>`).join('')}<span class="br-sep" aria-hidden="true"></span><button class="campus ${S.calCampus?'on':''}" data-act="calCampus">AI캠퍼스<small class="num">${all.filter(isCampus).length}</small></button></div>`; }
+  return `<div class="br-tabs" role="tablist" aria-label="지점">${L.map(([k,l,c])=>`<button class="${!S.calCampus&&(k==='*'?S.calBranch==='*':S.calBranch!=='*'&&String(S.calBranch).split(',').includes(k))?'on':''}" data-act="calBr" data-k="${esc(k)}">${esc(l)}<small class="num">${c}</small></button>`).join('')}<span class="br-sep" aria-hidden="true"></span><button class="campus ${S.calCampus?'on':''}" data-act="calCampus">AI캠퍼스<small class="num">${all.filter(isCampus).length}</small></button></div>`; }
 /* 검색: 지점 탭과 상관없이 모든 지점에서 찾고, 같은 과목이어도 지점별로 나눠 보여 줘요 */
 function calHitsBr(cq,t){
   const f=S.calFilter; const nq=cq.toLowerCase().replace(/\s/g,'');
@@ -3702,15 +3703,15 @@ function calHitsBr(cq,t){
     if(hay.toLowerCase().replace(/\s/g,'').includes(nq)) return true;
     if(/^[ㄱ-ㅎ]+$/.test(nq)&&typeof choOf==='function') return choOf(hay).replace(/\s/g,'').includes(nq);
     return typeof qsNorm==='function'&&qsNorm(hay).includes(qsNorm(cq)); };
-  const L=Object.values(D().courses||{}).filter(c=>c&&(f==='all'||c.kind===f)&&(!S.calCampus||isCampus(c))&&ttStatOk(c,t)&&hit(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
-  if(!L.length) return `<div class="cal-hits"><span>"${esc(cq)}"</span><em>모든 지점에서 맞는 과목이 없어요</em></div>`;
+  const bs=S.calCampus||S.calBranch==='*'?null:String(S.calBranch||'').split(','); const L=Object.values(D().courses||{}).filter(c=>c&&(f==='all'||c.kind===f)&&(!S.calCampus||isCampus(c))&&(!bs||bs.includes(brOf(c)))&&ttStatOk(c,t)&&hit(c)).sort((a,b)=>(a.start||'').localeCompare(b.start||''));
+  if(!L.length) return `<div class="cal-hits"><span>"${esc(cq)}"</span><em>${bs?esc(bs.join(' · '))+'에서':'모든 지점에서'} 맞는 과목이 없어요${bs?' — 다른 지점까지 찾으려면 ‘전체 지점’을 누르세요':''}</em></div>`;
   const g={}; L.forEach(c=>{ const b=brOf(c); (g[b]=g[b]||[]).push(c); });
   const cur=S.calBranch; const order=[...BRANCHES,...Object.keys(g).filter(b=>!BRANCHES.includes(b))].filter(b=>g[b]).sort((a,b)=>(b===cur)-(a===cur));
-  return `<div class="br-hits"><div class="br-hh">"${esc(cq)}" 모든 지점 ${L.length}개 반 · ${order.length}개 지점</div>${order.map(b=>{ const cs=g[b]; const up=cs.filter(c=>courseEnd(c)>=t);
+  return `<div class="br-hits"><div class="br-hh">"${esc(cq)}" ${bs?esc(bs.join(' · ')):'모든 지점'} ${L.length}개 반 · ${order.length}개 지점</div>${order.map(b=>{ const cs=g[b]; const up=cs.filter(c=>courseEnd(c)>=t);
     return `<div class="cal-hits br-g"><span><b>${esc(b)}</b> ${cs.length}개 반${up.length!==cs.length?` · 진행/예정 ${up.length}`:''}</span>${(up.length?up:cs).slice(0,8).map(c=>`<span class="qs-w"><label class="ttpk"><input type="checkbox" class="ttPick" data-id="${c.id}" ${ttPicked(c.id)?'checked':''} aria-label="인쇄할 시간표로 고르기"></label><button class="qs-c" data-act="calJumpBr" data-br="${esc(b)}" data-d="${c.start||''}" title="${esc(daysText(c))} ${esc(c.time||'')}">${c.start?fmtMD(c.start)+' ':''}${esc(c.name)}${c.time?` <small>${esc(c.time)}</small>`:''}</button></span>`).join('')}${(up.length?up:cs).length>8?`<em>외 ${(up.length?up:cs).length-8}개</em>`:''}</div>`; }).join('')}</div>`; }
 function daysText(c){ try{ return (c.days&&c.days.length?c.days:defaultDays(c)).map(d=>DOW[d]).join(''); }catch(e){ return ''; } }
 /* 가져오기: 지금 보고 있는 지점으로. '전체 지점'이면 어느 지점인지 먼저 물어봐요 */
-function brAsk(then){ if(S.view==='timetable'&&S.calCampus) return then(brHome(),true); const k=S.view==='timetable'?S.calBranch:brHome(); if(k&&k!=='*') return then(k,false);
+function brAsk(then){ if(S.view==='timetable'&&S.calCampus) return then(brHome(),true); const k=S.view==='timetable'?S.calBranch:brHome(); if(k&&k!=='*'&&!String(k).includes(',')) return then(k,false);
   BR_ASK=then; openModal(`${mHead('어느 지점 시간표인가요?')}<div class="body"><div class="br-pick">${BRANCHES.map(b=>`<button class="btn" data-act="imBrPick" data-k="${b}">${b}</button>`).join('')}</div><div class="br-pick-sep">또는</div><div class="br-pick"><button class="btn" data-act="imBrPick" data-k="__campus">AI캠퍼스</button></div></div>`,''); modalEl._kind='brask'; }
 { const hx=handleXlsx; handleXlsx=function(files){ return brAsk((b,cp)=>{ S._imBr=b; S._imCampus=!!cp; return hx(files); }); };
   const pp=pasteParse; pasteParse=function(){ const r=pp.apply(this,arguments); return r; };
@@ -4011,7 +4012,7 @@ const mHead=t=>`<header><h3>${t}</h3><button class="btn sm ghost" data-act="clos
 let CM={id:null,tab:'info',draft:null};
 function openCourse(id,tab='info'){ if(tab==='prog') tab='info';
   const c=id?D().courses[id]:null;
-  CM={id,tab,draft:c?clone(c):{id:null,name:'',branch:(S.calBranch&&S.calBranch!=='*')?S.calBranch:brHome(),kind:'평일',days:[1,2,3,4,5],daysB:null,time:'',start:todayStr(),end:'',total:null,teacher:'',room:'',memo:'',skipHol:true,prog:{},skips:[],extras:[]}};
+  CM={id,tab,draft:c?clone(c):{id:null,name:'',branch:(S.calBranch&&S.calBranch!=='*')?String(S.calBranch).split(',')[0]:brHome(),kind:'평일',days:[1,2,3,4,5],daysB:null,time:'',start:todayStr(),end:'',total:null,teacher:'',room:'',memo:'',skipHol:true,prog:{},skips:[],extras:[]}};
   if(!id) CM.tab='info';
   drawCourse();
 }
@@ -10135,9 +10136,11 @@ const ACT={
   ttPickClear:()=>{ S.ttPick=[]; render(); },
   ttPickToggle:el=>{ const id=el.dataset.id; const on=!ttPicked(id); S.ttPick=on?[...S.ttPick,id]:S.ttPick.filter(x=>x!==id); el.textContent=on?'인쇄 목록에서 빼기':'인쇄 목록에 담기'; toast(on?'인쇄 목록에 담았어요':'인쇄 목록에서 뺐어요',on?`지금 ${S.ttPick.length}개 · 시간표 아래 "골라 둔 시간표 인쇄"로 뽑아요`:''); scheduleRender(); },
   ttPickPrint:()=>{ if(!S.ttPick.some(id=>D().courses[id])) return; ttReview(); },
-  calBr:el=>{ S.calBranch=el.dataset.k; S.calCampus=false; S.calSel=null; render(); },
+  calBr:el=>{ const k=el.dataset.k; let sel=S.calBranch==='*'||S.calCampus||!S.calBranch?[]:String(S.calBranch).split(',');
+    if(k==='*') sel=[]; else sel=sel.includes(k)?sel.filter(x=>x!==k):[...sel,k];   /* 지점을 누를 때마다 더하거나 빼요 — 부산·강남처럼 여러 지점을 같이 볼 수 있어요 */
+    S.calBranch=sel.length?sel.join(','):'*'; S.calCampus=false; S.calSel=null; render(); },
   calCampus:()=>{ S.calCampus=!S.calCampus; S.calSel=null; render(); },
-  calJumpBr:el=>{ const d=el.dataset.d; if(S.calBranch!=='*'&&!S.calCampus) S.calBranch=el.dataset.br; if(d){ S.calMonth=ym(d); S.calSel=d; } render(); },
+  calJumpBr:el=>{ const d=el.dataset.d; if(S.calBranch!=='*'&&!S.calCampus&&!String(S.calBranch).split(',').includes(el.dataset.br)) S.calBranch=el.dataset.br; if(d){ S.calMonth=ym(d); S.calSel=d; } render(); },
   imBrPick:el=>{ const b=el.dataset.k, f=BR_ASK; BR_ASK=null; closeModal(); if(f) f(b==='__campus'?brHome():b, b==='__campus'); },
   calJump:el=>{ const d=el.dataset.d; if(!d) return; S.calMonth=ym(d); S.calSel=d; render(); },
   calFilter:el=>{ S.calFilter=el.dataset.k; render(); },
@@ -10475,6 +10478,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-desk-261226-1330';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-desk-261226-1345';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
