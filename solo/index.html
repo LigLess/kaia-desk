@@ -2423,6 +2423,7 @@ addEventListener('load',()=>setTimeout(soloOnboard,1200));
 <script>
 /* ===== CORE: dates, holidays, sessions, excel parser (pure) ===== */
 const DOW='일월화수목금토';
+const dowSort=a=>[...(a||[])].sort((x,y)=>((x+6)%7)-((y+6)%7));   /* 요일은 월→일 순서로 (토·일) */
 const pad=n=>String(n).padStart(2,'0');
 const ymd=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parseYmd=s=>{const[a,b,c]=String(s).split('-').map(Number);return new Date(a,b-1,c)};
@@ -3657,7 +3658,7 @@ const TT_COLS=[['name','과정명'],['kind','구분'],['period','기간'],['days
 const ttHH=m=>{ const h=Math.floor(m/60), r=m%60; return r?`${h}시간 ${r}분`:`${h}시간`; };
 const ttMin=s=>{ s=String(s||''); const h=s.match(/(\d+(?:\.\d+)?)\s*(?:시간|h|H)/), m=s.match(/(\d+)\s*분/); if(h||m) return Math.round((h?+h[1]*60:0)+(m?+m[1]:0)); const n=s.match(/^\s*(\d+(?:\.\d+)?)\s*$/); return n?Math.round(+n[1]*60):0; };
 S.ttEdit=S.ttEdit||{};
-function ttBaseRow(c){ const p=progOf(c); const days=(c.days&&c.days.length?c.days:defaultDays(c)).map(x=>DOW[x]).join('·');
+function ttBaseRow(c){ const p=progOf(c); const days=dowSort(c.days&&c.days.length?c.days:defaultDays(c)).map(x=>DOW[x]).join('·');
   const ymd=x=>x?`${x.slice(2,4)}.${x.slice(5,7)}.${x.slice(8,10)}(${DOW[new Date(x+'T00:00').getDay()]})`:'';
   const wk=(c.days||[]).length&&(c.days||[]).every(x=>x===0||x===6); const per=qpMin(c.time)||(c.kind==='주말'||wk?240:180);
   return {id:c.id,name:String(c.name||''),kind:c.kind||'',period:`${ymd(c.start)} ~ ${ymd(courseEnd(c))}`,days,time:String(c.time||'').replace(/\s*[~∼–-]\s*/,'~'),per:ttHH(per),cnt:p.total?p.total+'회':'',tot:p.total?ttHH(per*p.total):''}; }
@@ -3688,7 +3689,7 @@ function calHitsBr(cq,t){
   const cur=S.calBranch; const order=[...BRANCHES,...Object.keys(g).filter(b=>!BRANCHES.includes(b))].filter(b=>g[b]).sort((a,b)=>(b===cur)-(a===cur));
   return `<div class="br-hits"><div class="br-hh">"${esc(cq)}" ${bs?esc(bs.join(' · ')):'모든 지점'} ${L.length}개 반 · ${order.length}개 지점</div>${order.map(b=>{ const cs=g[b]; const up=cs.filter(c=>courseEnd(c)>=t);
     return `<div class="cal-hits br-g"><span><b>${esc(b)}</b> ${cs.length}개 반${up.length!==cs.length?` · 진행/예정 ${up.length}`:''}</span>${(up.length?up:cs).slice(0,8).map(c=>`<span class="qs-w"><label class="ttpk"><input type="checkbox" class="ttPick" data-id="${c.id}" ${ttPicked(c.id)?'checked':''} aria-label="인쇄할 시간표로 고르기"></label><button class="qs-c" data-act="calJumpBr" data-br="${esc(b)}" data-d="${c.start||''}" title="${esc(daysText(c))} ${esc(c.time||'')}">${c.start?fmtMD(c.start)+' ':''}${esc(c.name)}${c.time?` <small>${esc(c.time)}</small>`:''}</button></span>`).join('')}${(up.length?up:cs).length>8?`<em>외 ${(up.length?up:cs).length-8}개</em>`:''}</div>`; }).join('')}</div>`; }
-function daysText(c){ try{ return (c.days&&c.days.length?c.days:defaultDays(c)).map(d=>DOW[d]).join(''); }catch(e){ return ''; } }
+function daysText(c){ try{ return dowSort(c.days&&c.days.length?c.days:defaultDays(c)).map(d=>DOW[d]).join(''); }catch(e){ return ''; } }
 /* 가져오기: 지금 보고 있는 지점으로. '전체 지점'이면 어느 지점인지 먼저 물어봐요 */
 function brAsk(then){ if(S.view==='timetable'&&S.calCampus) return then(brHome(),true); const k=S.view==='timetable'?S.calBranch:brHome(); if(k&&k!=='*'&&!String(k).includes(',')) return then(k,false);
   BR_ASK=then; openModal(`${mHead('어느 지점 시간표인가요?')}<div class="body"><div class="br-pick">${BRANCHES.map(b=>`<button class="btn" data-act="imBrPick" data-k="${b}">${b}</button>`).join('')}</div><div class="br-pick-sep">또는</div><div class="br-pick"><button class="btn" data-act="imBrPick" data-k="__campus">AI캠퍼스</button></div></div>`,''); modalEl._kind='brask'; }
@@ -4139,7 +4140,7 @@ async function stuCalOpen(){ readStudentForm(); const s=SM; const items=stuCalIt
   openModal(`${mHead('수업 일정표 이미지')}<div class="body"><p class="sc-hint">학부모님께 보낼 달력이에요. "이미지 복사"를 누르고 카톡 대화창에 붙여 넣으면 바로 보내져요.</p><div class="sc-prev"><img src="${url}" alt="${esc(fn)}"></div></div>
     <footer><button class="btn ghost" data-act="stuCalBack">${ic('left')}학생 정보로</button><a class="btn" href="${url}" download="${esc(fn)}">${ic('dl')}이미지 저장</a><button class="btn pri" data-act="stuCalCopy">${ic('copy')}이미지 복사</button></footer>`,'wide'); }
 let STUCAL=null;
-function stuCls(c){ const d=(c.days&&c.days.length?c.days:(typeof defaultDays==='function'?defaultDays(c):[])).map(x=>DOW[x]).join(''); return `${c.start?yyDot(c.start):'?'}~${courseEnd(c)?yyDot(courseEnd(c)):'?'}${d?' · '+d:''}${c.time?' '+c.time:''}`; }
+function stuCls(c){ const d=dowSort(c.days&&c.days.length?c.days:(typeof defaultDays==='function'?defaultDays(c):[])).map(x=>DOW[x]).join(''); return `${c.start?yyDot(c.start):'?'}~${courseEnd(c)?yyDot(courseEnd(c)):'?'}${d?' · '+d:''}${c.time?' '+c.time:''}`; }
 function stuLinkRows(s){ const cs=(s.courses||[]).map(id=>D().courses[id]).filter(Boolean).sort((a,b)=>(a.start||'').localeCompare(b.start||'')); if(!cs.length) return '';
   const all=Object.values(D().courses||{});
   return `<div class="field full"><span>수강 날짜 <small style="color:var(--faint)">(학생이 실제로 듣는 반을 고르세요 · 시간표에 없는 날짜면 맨 아래 항목)</small></span><div class="sf-link">${cs.map(c=>{
@@ -5263,7 +5264,7 @@ function drawStuImport(){
     <div class="tablewrap"><table class="t"><thead><tr><th><label class="check"><input type="checkbox" data-act="simAll" ${nSel===rows.length?'checked':''} aria-label="전체 선택"></label></th><th>이름</th><th class="hide-m">연락처</th><th>상태</th><th>수강 과정</th><th class="hide-m">상담 기록</th><th></th></tr></thead><tbody>
     ${rows.slice(0,300).map(({i,c,m,ex})=>`<tr><td><label class="check"><input type="checkbox" data-act="simSel" data-i="${i}" ${SIM.sel[i]?'checked':''}></label></td><td>${esc(c.name)}</td><td class="hide-m num">${esc(c.phone)}</td>
       <td><span class="chip ${STATUS_CHIP[c.status]||''}">${esc(c.status)}</span>${c.origStatus&&c.origStatus!==c.status?`<div style="font-size:11px;color:var(--faint)">원래: ${esc(c.origStatus)}</div>`:''}${c.type||c.funding?`<div style="font-size:11px;color:var(--faint)">${esc([c.type,c.funding].filter(Boolean).join(' · '))}</div>`:''}</td>
-      <td class="wrap sim-cs">${m.rows.map(r=>{ const c2=r.id&&D().courses[r.id]; const src=[r.co.name||'과목명 없음',r.co.start?fmtMD(r.co.start)+' 개강':'',r.co.days&&r.co.days.length?r.co.days.map(x=>DOW[x]).join(''):'',r.co.time||'',r.co.room||''].filter(Boolean).join(' · ');
+      <td class="wrap sim-cs">${m.rows.map(r=>{ const c2=r.id&&D().courses[r.id]; const src=[r.co.name||'과목명 없음',r.co.start?fmtMD(r.co.start)+' 개강':'',r.co.days&&r.co.days.length?dowSort(r.co.days).map(x=>DOW[x]).join(''):'',r.co.time||'',r.co.room||''].filter(Boolean).join(' · ');
         return `<div class="sim-c"><div class="sim-src" title="인트라넷에서 읽은 내용">${esc(src)}</div>
           ${c2?`<span class="chip ok">${r.manual?'직접 고름 · ':''}${esc(c2.name)} ${fmtMD(c2.start)}${c2.time?' '+esc(c2.time):''}${c2.room?' '+esc(roomLabel(c2)):''}</span>`:`<span class="chip warn">${(SIM.fix||{})[i]&&SIM.fix[i][r.k]==='-'?'연결 안 함':'시간표에서 못 찾음'}</span>`}
           ${noCourses?'':cpBox('simCourse',{ph:c2?'다른 수업으로 바꾸기 — 과목 · 날짜 검색':'시간표에서 직접 고르기 — 과목 · 날짜 검색',data:`data-i="${i}" data-k="${r.k}"`,clear:false})}</div>`; }).join('')}${!m.rows.length?'<span style="color:var(--faint)">없음</span>':''}</td>
@@ -10158,7 +10159,7 @@ const ACT={
   delSnip:async()=>{ if(await confirmBox('이 문구를 지울까요?',NM.title,'지우기',true)){ store.del('snippets',NM.id); closeModal(); render(); } },
   tplReset:async()=>{ if(await confirmBox('기본 문구로 되돌릴까요?','지금 고친 안내 문구 4개가 기본값으로 바뀌어요.','되돌리기')){ S.settings.tpl=clone(TPL_DEFAULT); store.saveSettings(); render(); } },
   /* 다른 프로그램으로 옮길 때: 학생을 배열로, 수업은 아이디 대신 이름 · 날짜 · 요일 · 시간으로 풀어서 */
-  exportStu:()=>{ const C=D().courses||{}; const fmt=c=>c?{name:c.name||'',subject:typeof subjectOf==='function'?subjectOf(c):'',start:c.start||'',end:(typeof courseEnd==='function'?courseEnd(c):c.end)||'',days:(c.days&&c.days.length?c.days:defaultDays(c)).map(d=>DOW[d]).join(''),time:c.time||'',room:c.room||''}:null;
+  exportStu:()=>{ const C=D().courses||{}; const fmt=c=>c?{name:c.name||'',subject:typeof subjectOf==='function'?subjectOf(c):'',start:c.start||'',end:(typeof courseEnd==='function'?courseEnd(c):c.end)||'',days:dowSort(c.days&&c.days.length?c.days:defaultDays(c)).map(d=>DOW[d]).join(''),time:c.time||'',room:c.room||''}:null;
     const students=list('students').map(s=>({...clone(s),courseList:(s.courses||[]).map(id=>fmt(C[id])).filter(Boolean),logList:(s.logs||[]).map(l=>({date:l.d||'',text:l.t||''}))}));
     saveFile(`KAIA_학생_${todayStr()}.json`,JSON.stringify({app:'kaia-desk-students',v:1,savedAt:new Date().toLocaleString('ko-KR'),count:students.length,students},null,1)); toast(`학생 ${students.length}명을 내보냈어요`,'다른 프로그램의 가져오기에서 이 파일을 고르세요.'); },
   backup:()=>{ const o={app:'kaia-desk',v:1,savedAt:new Date().toLocaleString('ko-KR'),...clone(D()),settings:clone(S.settings)}; saveFile(`KAIA_백업_${todayStr()}.json`,JSON.stringify(o,null,1)); },
@@ -10457,6 +10458,6 @@ document.addEventListener('focusout',e=>{ const el=e.target; if(isPhoneIn(el)){ 
 document.addEventListener('paste',e=>{ const el=e.target; if(!isPhoneIn(el)) return; setTimeout(()=>{ const f=fmtPhone(el.value); if(f!==el.value) el.value=f; },0); },true);
 
 </script>
-<script>window.APP_VER='kaia-solo-261226-1345';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
+<script>window.APP_VER='kaia-solo-261226-1400';if('serviceWorker' in navigator){addEventListener('load',()=>{const had=!!navigator.serviceWorker.controller;navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>{const chk=()=>{try{r&&r.update().catch(()=>{})}catch(e){}};document.addEventListener('visibilitychange',()=>{if(!document.hidden)chk()});addEventListener('focus',chk);setInterval(chk,15*60*1000)}).catch(()=>{});let done=false;navigator.serviceWorker.addEventListener('controllerchange',()=>{if(done||!had)return;done=true;const busy=document.querySelector('.sheet')||/INPUT|TEXTAREA|SELECT/.test((document.activeElement||{}).tagName||'');if(busy){try{toast('새 버전이 준비됐어요','지금 작업을 마치고 앱을 다시 열면 적용돼요.')}catch(e){}}else location.reload()})})}</script>
 </body>
 </html>
